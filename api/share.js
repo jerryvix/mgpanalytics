@@ -44,8 +44,15 @@ export function shareDescription(game) {
   return game?.oneLine?.text || "Betting Splits, trends and Capper Picks for every matchup";
 }
 
+/** The game in the web app (D-130): mgp-analytics.com/app/game/<id>?sport=NFL&date=... */
+export function webGameUrl(params) {
+  const q = new URLSearchParams({ sport: params.sport.toUpperCase(), ...(params.date ? { date: params.date } : {}) });
+  return `${SITE}/app/game/${params.id}?${q}`;
+}
+
 export function sharePage({ params, game, download = DOWNLOAD_URL }) {
-  const button = download ? { href: download, label: "Get the App" } : { href: SITE, label: "Open MGP" };
+  const web = webGameUrl(params);
+  const button = download ? { href: download, label: "Get the App" } : { href: web, label: "Open in MGP" };
   const q = new URLSearchParams({ sport: params.sport, id: params.id, ...(params.date ? { d: params.date } : {}) });
   // A new image address when the splits move, so previews don't keep an old card
   if (game?.splitsAsOf) q.set("v", String(Date.parse(game.splitsAsOf) || ""));
@@ -90,11 +97,13 @@ export function sharePage({ params, game, download = DOWNLOAD_URL }) {
 <body>
 <img class="card" src="${escapeHtml(image)}" width="1200" height="630" alt="${title}">
 <a class="get" href="${escapeHtml(button.href)}">${button.label}</a>
-<p>${download ? "Free on iPhone. " : ""}Betting Splits, trends and Capper Picks for every game</p>
-${download ? `<script>
-  // On an iPhone, the link goes straight to the download
-  if (/iPhone|iPod/.test(navigator.userAgent)) location.replace(${JSON.stringify(download)});
-</script>` : ""}
+<p>${download ? "Free on iPhone. " : "Free, on any phone. "}Betting Splits, trends and Capper Picks for every game</p>
+<script>
+  // On a phone, the link goes straight in: the download on an iPhone once there is one,
+  // otherwise this game in the web app (D-130)
+  ${download ? `if (/iPhone|iPod/.test(navigator.userAgent)) location.replace(${JSON.stringify(download)});
+  else ` : ""}if (/iPhone|iPod|Android/.test(navigator.userAgent)) location.replace(${JSON.stringify(web)});
+</script>
 </body>
 </html>`;
 }

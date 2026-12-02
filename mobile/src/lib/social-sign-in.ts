@@ -102,6 +102,13 @@ async function googleOnce(link: boolean): Promise<SocialResult | Record<string, 
 }
 
 export async function signInWithGoogle(): Promise<SocialResult> {
+  // The web app (D-130): Google's page takes over the tab and comes back to /app/, where the
+  // client reads the session from the address. A guest is left behind, as on a second phone.
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/app/` } });
+    if (error) throw error;
+    return 'canceled'; // the page is leaving; nothing to do here
+  }
   const guest = await isGuest();
   let back = await googleOnce(guest);
   // That Google account is already someone's: sign in to it instead

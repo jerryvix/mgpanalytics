@@ -12,6 +12,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, useColorScheme, View } from 'react-native';
 
+import { InstallHint } from '@/components/install-hint';
 import { Icon, T } from '@/components/night';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppUpdates } from '@/lib/app-updates';
@@ -97,6 +98,7 @@ export default function RootLayout() {
           <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: 'fade' }} />
         </Stack.Protected>
       </Stack>
+      <InstallHint />
     </TourProvider>
     </ThemeProvider>
     </WelcomeContext>
