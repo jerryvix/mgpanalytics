@@ -5,10 +5,10 @@
  */
 import { Image } from 'expo-image';
 import { Link } from 'expo-router';
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import type { ComponentRef, ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 
+import { NightIcon, type IconName, type IconWeight } from '@/components/night-icon';
 import { Font } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { OneLine } from '@/lib/feed';
@@ -44,9 +44,10 @@ export function Mono({ children, style }: { children: ReactNode; style?: TextSty
   );
 }
 
-export function Icon({ name, size = 20, color, weight = 'regular' }: { name: SymbolViewProps['name']; size?: number; color?: string; weight?: SymbolViewProps['weight'] }) {
+/** SF Symbols on iPhone; matching line icons on the web (night-icon.web.tsx, D-130) */
+export function Icon({ name, size = 20, color, weight = 'regular' }: { name: IconName; size?: number; color?: string; weight?: IconWeight }) {
   const c = useTheme();
-  return <SymbolView name={name} size={size} tintColor={color ?? c.text} weight={weight} />;
+  return <NightIcon name={name} size={size} color={color ?? c.text} weight={weight} />;
 }
 
 /** Two team logos, away over home, slightly offset. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { destination } from "../../api/get.js";
 import { DOWNLOAD_URL, parseShareParams, sharePage, shareTitle } from "../../api/share.js";
 import { shareCard, fallbackCard } from "../../supabase/functions/share-card/card";
 import vercel from "../../vercel.json";
@@ -52,11 +53,19 @@ describe("share links", () => {
     expect(html).toContain("https://testflight.apple.com/join/ABC");
   });
 
-  it("before the public beta link exists, opens the website and doesn't redirect", () => {
+  it("before the public beta link exists, phones open the game in the web app (D-130)", () => {
     expect(DOWNLOAD_URL).toBe("");
     const html = sharePage({ params, game, download: "" });
-    expect(html).toContain('<a class="get" href="https://www.mgp-analytics.com">Open MGP</a>');
-    expect(html).not.toContain("location.replace");
+    expect(html).toContain('<a class="get" href="https://www.mgp-analytics.com/app/game/401873081?sport=NFL&amp;date=2026-11-26">Open in MGP</a>');
+    expect(html).toContain('location.replace("https://www.mgp-analytics.com/app/game/401873081?sport=NFL&date=2026-11-26")');
+    expect(html).not.toContain('location.replace("")');
+  });
+
+  it("/get sends iPhones to the download once there is one, everyone else to the web app", () => {
+    const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)";
+    expect(destination(iphone, "")).toBe("/app/");
+    expect(destination(iphone, "https://testflight.apple.com/join/ABC")).toBe("https://testflight.apple.com/join/ABC");
+    expect(destination("Mozilla/5.0 (Linux; Android 15)", "https://testflight.apple.com/join/ABC")).toBe("/app/");
   });
 
   it("escapes what it puts in the page", () => {
@@ -64,8 +73,11 @@ describe("share links", () => {
     expect(html).not.toContain('<script>"x"');
   });
 
-  it("routes /g/ links to the share page before the app's catch-all", () => {
+  it("routes /g/, /get and the web app before the website's catch-all", () => {
     expect(vercel.rewrites[0]).toEqual({ source: "/g/:sport/:id", destination: "/api/share?sport=:sport&id=:id" });
+    const sources = vercel.rewrites.map((r) => r.source);
+    expect(sources.indexOf("/get")).toBeGreaterThan(-1);
+    expect(sources.indexOf("/app/:path*")).toBeLessThan(sources.indexOf("/((?!api/).*)"));
     expect(vercel.rewrites[vercel.rewrites.length - 1].source).toBe("/((?!api/).*)");
   });
 
