@@ -9,9 +9,10 @@ What it does:
    /app only for the export. mobile/app.json is put back afterwards: the base path is part of the
    app config, so leaving it in would change the iPhone app's runtime fingerprint and stop
    over-the-air updates from reaching build 10.
-2. Makes it installable: a web manifest, the MGP icon at home-screen sizes, and the tags that let
+2. Moves package assets out of assets/node_modules/ (git ignores that name) to assets/pkg/.
+3. Makes it installable: a web manifest, the MGP icon at home-screen sizes, and the tags that let
    iPhone's Add to Home Screen open it full screen.
-3. Replaces public/app/ with the result.
+4. Replaces public/app/ with the result.
 """
 import json
 import os
@@ -88,10 +89,28 @@ def installable(dist: str) -> None:
         src.resize((size, size), Image.LANCZOS).save(os.path.join(icons, name), optimize=True)
 
 
+def no_node_modules(dist: str) -> None:
+    """Expo puts package assets (the Geist fonts, expo-router's icons) under assets/node_modules/,
+    which git ignores, so they'd never reach the website. Move them to assets/pkg/ and point
+    the bundles there."""
+    src = os.path.join(dist, "assets", "node_modules")
+    if not os.path.isdir(src):
+        return
+    os.rename(src, os.path.join(dist, "assets", "pkg"))
+    for d, _, files in os.walk(dist):
+        for f in files:
+            if f.endswith((".js", ".html", ".json", ".css")):
+                path = os.path.join(d, f)
+                text = open(path, encoding="utf-8").read()
+                if "assets/node_modules/" in text:
+                    open(path, "w", encoding="utf-8").write(text.replace("assets/node_modules/", "assets/pkg/"))
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         dist = os.path.join(tmp, "dist")
         export(dist)
+        no_node_modules(dist)
         installable(dist)
         if os.path.exists(OUT):
             shutil.rmtree(OUT)
