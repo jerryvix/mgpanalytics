@@ -127,7 +127,7 @@ describe("the pass page", () => {
   it("an open pass shows who sent it, the countdown and Accept Your Pass", () => {
     const html = invitePage({ code: CODE, pass: readPass(RAW), now: NOW });
     expect(html).toContain("<h1>The numbers behind every game</h1>");
-    expect(html).toContain("MGP is early access");
+    expect(html).toContain("MGP is Early Access");
     expect(html).toContain(">Jerry invited you<");
     expect(html).toContain("PASS EXPIRES IN 23:41:08");
     expect(html).toContain(`<a class="go" id="go" href="/app/?pass=${CODE}">Accept Your Pass</a>`);
