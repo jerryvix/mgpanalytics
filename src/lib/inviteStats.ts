@@ -1,6 +1,8 @@
 // The admin panel's Invites numbers: the shape public.admin_invite_stats() returns (migration
 // 20261223060000_invite_passes.sql) and the helpers the section uses. Passes sent and accepted by
 // message (the A/B test between the two texts), who sends passes, the waitlist, and how people got in.
+// Shared links (share passes, migration 20261223070000_share_passes.sql): how many were made and how
+// many people they let in.
 
 /** The React Query key for admin_invite_stats (Traction's Refresh refreshes it too) */
 export const INVITE_STATS_KEY = ["admin-invite-stats"] as const;
@@ -21,6 +23,7 @@ export interface InviteStats {
   sent_5: number;
   waitlisted_now: number;
   admitted_via: { pass: number; sent_5: number; waitlist: number; device: number };
+  share_links: { made: number; people_in: number };
 }
 
 /** The two messages a pass goes out with, in the order the section lists them */
@@ -42,6 +45,7 @@ export function parseInviteStats(raw: unknown): InviteStats | null {
   if (!Object.keys(r).length) return null;
   const rows = (Array.isArray(r.variants) ? r.variants : []).map(obj);
   const via = obj(r.admitted_via);
+  const shared = obj(r.share_links);
   return {
     generated_at: String(r.generated_at ?? ""),
     variants: (Object.keys(VARIANT_LABEL) as InviteVariant[]).map((variant) => {
@@ -52,6 +56,7 @@ export function parseInviteStats(raw: unknown): InviteStats | null {
     sent_5: num(r.sent_5),
     waitlisted_now: num(r.waitlisted_now),
     admitted_via: { pass: num(via.pass), sent_5: num(via.sent_5), waitlist: num(via.waitlist), device: num(via.device) },
+    share_links: { made: num(shared.made), people_in: num(shared.people_in) },
   };
 }
 

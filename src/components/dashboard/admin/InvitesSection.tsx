@@ -4,7 +4,7 @@ import { compactNumber } from "@/lib/traction";
 import { acceptRate, INVITE_STATS_KEY, parseInviteStats, type InviteStats } from "@/lib/inviteStats";
 
 // Invites (the invite-only pass flow), under Traction: passes sent and accepted by message,
-// who sends them, the waitlist, and how people got in. From public.admin_invite_stats (admins
+// who sends them, the waitlist, how people got in, and shared links (share passes). From public.admin_invite_stats (admins
 // only; the RPC checks the role too). If the RPC isn't there or fails, the section stays out of
 // the way and Traction shows as before.
 
@@ -70,6 +70,9 @@ export function InvitesView({ s }: { s: InviteStats }) {
             <Tile key={x.label} label={x.label} value={x.value} />
           ))}
         </div>
+        <p className="mt-2 text-[11px] text-muted-foreground tabular-nums">
+          Shared links: {compactNumber(s.share_links.made)} made, {compactNumber(s.share_links.people_in)} people in
+        </p>
       </div>
     </section>
   );

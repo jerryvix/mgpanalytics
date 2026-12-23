@@ -104,7 +104,9 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
   if (code) {
     savePendingPass(code);
     try {
-      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      const u = new URL(window.location.href);
+      u.searchParams.delete('pass');
+      window.history.replaceState(null, '', u.pathname + u.search + u.hash);
     } catch {
       // the address keeps ?pass=, which is harmless
     }
