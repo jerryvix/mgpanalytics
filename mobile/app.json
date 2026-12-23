@@ -50,7 +50,13 @@
           "microphonePermission": false
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "MGP shows your contacts so you can text a friend a pass. Your contacts stay on your phone; MGP only checks scrambled codes to hide friends who are already on MGP."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

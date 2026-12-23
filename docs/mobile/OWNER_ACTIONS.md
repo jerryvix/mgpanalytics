@@ -6,6 +6,11 @@ Things only Jerry can do. Everything not on this list is handled by the builder.
 
 ---
 
+## Before build 11 goes to App Review (Contacts, D-141)
+
+- [ ] **Update the App Privacy label** in App Store Connect (Apps > MGP Analytics > App Privacy > Edit). Add the rows in `APP_STORE_LISTING.md` under App Privacy: Contacts, Phone Number, Name and Photos or Videos, each linked to the user, not tracking, App Functionality. Apple checks the label against the Contacts prompt.
+- [ ] **Submit build 11 for review** once build 10 is approved. It's already in TestFlight to try first.
+
 ## Now (critical path)
 
 Apple enrollment confirmed approved by the owner on Nov 23.

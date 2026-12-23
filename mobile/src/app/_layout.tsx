@@ -124,6 +124,7 @@ function RootStack({ welcomed }: { welcomed: boolean }) {
           <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
           <Stack.Screen name="youre-in" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
           <Stack.Screen name="passes" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="pick-friends" options={{ presentation: 'card' }} />
         </Stack.Protected>
         <Stack.Protected guard={!welcomed} redirectTo="/">
           <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: 'fade' }} />

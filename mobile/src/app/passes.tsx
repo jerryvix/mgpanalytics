@@ -19,6 +19,7 @@ import { Font } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAccess } from '@/lib/access';
 import { rememberPassesIntro } from '@/lib/onboarding';
+import { canPickFriends } from '@/lib/contacts';
 import { sendPass } from '@/lib/passes';
 
 type Mode = 'door' | 'yours';
@@ -90,8 +91,13 @@ function PassesScreenBody() {
       setCardOpen(true);
       return;
     }
-    setSending(true);
     setNote(null);
+    // On an iPhone, pick friends from Contacts (D-141); elsewhere, the share sheet
+    if (await canPickFriends()) {
+      router.push({ pathname: '/pick-friends', params: { from: onboarding ? 'door' : 'yours' } });
+      return;
+    }
+    setSending(true);
     const r = await sendPass();
     setSending(false);
     if (r.kind === 'sent' || r.kind === 'copied') {

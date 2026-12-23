@@ -1,6 +1,6 @@
 # MGP Analytics Privacy Policy
 
-**Effective date:** November 24, 2026
+**Effective date:** December 23, 2026
 
 This policy explains what MGP Analytics ("MGP," "we," "us") collects when you use the MGP Analytics website at mgp-analytics.com and the MGP Analytics iPhone app, why we collect it, who we share it with, and the choices you have.
 
@@ -9,6 +9,7 @@ This policy explains what MGP Analytics ("MGP," "we," "us") collects when you us
 - We collect what we need to run MGP: your account, the questions you ask the Analyst, feedback you give us, and basic technical logs.
 - Your Analyst questions and any images you attach go to Anthropic, the AI company behind the Analyst, so it can answer you.
 - We don't sell your personal data. We don't run ads, and we don't use outside analytics or ad tracking tools.
+- If you let the app use your contacts to send passes, your contacts stay on your phone. We only receive scrambled codes, used to hide friends who are already on MGP.
 - You can delete a chat anytime, and you can delete your account.
 
 ## What We Collect
@@ -30,6 +31,12 @@ You can browse the app without an account. You need one to use the Analyst.
 - **Daily question count.** We count how many questions you ask each day so we can apply the Analyst's daily limits.
 
 Please leave personal details out of your questions and images. For example, crop your name, account number or balance out of a bet slip screenshot before you attach it.
+
+### Passes and Invites
+
+- **Your pass card.** The name and picture you choose (a photo or one of our avatars) appear on the passes you send and on the invite page your friends see.
+- **Passes.** For each pass we keep when it was sent, when it was opened and by whom, so we can count your passes and show who invited a new member.
+- **Contacts, only if you allow it.** On iPhone you can pick friends from your contacts to send a pass. Your contacts stay on your phone. The app turns each phone number and email into a scrambled code (a one-way hash) and sends us only those codes, so we can hide people who are already on MGP or already have a pass. We never receive your contacts' names, and we don't keep the codes we check. When you send a pass to a contact, we keep that one contact's code with the pass, and once they open it, we note that the code belongs to their account. The text itself goes from your own Messages app; we don't see it or send texts for you.
 
 ### Your Feedback
 
@@ -55,7 +62,7 @@ These stay on your device. We don't use them to track you across other websites 
 
 ### What We Don't Collect
 
-- We don't ask for your location, contacts, camera or microphone. The app asks for access to your photos only when you choose to attach an image, and it reads your clipboard only when you tap Paste.
+- We don't ask for your location, camera or microphone. The app asks for access to your photos only when you choose to attach an image or a pass picture, it asks for your contacts only when you choose to pick friends for a pass, and it reads your clipboard only when you tap Paste.
 - We don't collect payment details. MGP is free today.
 - We don't connect to your sportsbook accounts.
 
@@ -103,6 +110,7 @@ We don't sell your personal data, and we don't share it for targeted advertising
 
 - **Account and settings:** while your account is open.
 - **Chats:** until you delete the chat or your account.
+- **Passes and the contact codes tied to them:** until you delete your account. A friend's code that's tied to their own account is deleted when they delete theirs.
 - **Feedback:** until you delete your account. We may keep a rated question, with nothing that links it to you, to test fixes to the Analyst.
 - **Daily question counts, usage days and error records:** until you delete your account.
 - **Server logs:** our hosting providers keep them for a limited time, usually no more than 90 days, unless they're needed longer to look into a security problem.
