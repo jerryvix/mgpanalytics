@@ -68,15 +68,15 @@ function CardForm({ onClose, onSaved }: Omit<Props, 'visible'>) {
   return (
       <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: c.bg }}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-          <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 14 }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 14, gap: 10 }} keyboardShouldPersistTaps="handled">
             <View style={{ gap: 8 }}>
               <Eyebrow>Your Pass Card</Eyebrow>
-              <Display size={40}>Pick Your Look</Display>
+              <Display size={34}>Pick Your Look</Display>
               <T size={15} style={{ color: c.textSecondary, textAlign: 'center' }}>Friends see this on every pass you send</T>
             </View>
 
             <View style={{ alignItems: 'center', gap: 0 }}>
-              <PassAvatar url={picture} initials={names?.initials} size={84} />
+              <PassAvatar url={picture} initials={names?.initials} size={64} />
               <View style={{ marginTop: -12, backgroundColor: c.text, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 3 }}>
                 <T size={22} style={{ fontFamily: Font.display, color: '#0A0A0B', textTransform: 'uppercase' }} numberOfLines={1}>
                   {names?.short ?? 'Your Name'}
