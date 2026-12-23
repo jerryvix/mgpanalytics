@@ -1,4 +1,5 @@
-// Import each weight on its own so only these four font files ship with the app.
+// Import each weight on its own so only these font files ship with the app.
+import { Anton_400Regular } from '@expo-google-fonts/anton/400Regular';
 import { Geist_400Regular } from '@expo-google-fonts/geist/400Regular';
 import { Geist_400Regular_Italic } from '@expo-google-fonts/geist/400Regular_Italic';
 import { Geist_500Medium } from '@expo-google-fonts/geist/500Medium';
@@ -10,11 +11,12 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Pressable, useColorScheme, View } from 'react-native';
 
 import { InstallHint } from '@/components/install-hint';
 import { Icon, T } from '@/components/night';
 import { useTheme } from '@/hooks/use-theme';
+import { AccessProvider, useAccess } from '@/lib/access';
 import { useAppUpdates } from '@/lib/app-updates';
 import { AuthProvider } from '@/lib/auth';
 import { TourProvider } from '@/lib/tour';
@@ -55,6 +57,7 @@ export default function RootLayout() {
     Geist_700Bold,
     GeistMono_400Regular,
     GeistMono_500Medium,
+    Anton_400Regular,
   });
   // First launch (O6): read before the splash hides, so the welcome comes first and the tabs never flash
   const [welcomed, setWelcomed] = useState<boolean | null>(null);
@@ -81,27 +84,57 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
+    <AccessProvider>
     <WelcomeContext value={welcome}>
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
     <TourProvider>
+      <RootStack welcomed={!!welcomed} />
+      <InstallHint />
+    </TourProvider>
+    </ThemeProvider>
+    </WelcomeContext>
+    </AccessProvider>
+    </AuthProvider>
+  );
+}
+
+/**
+ * Who sees what (D-131). The 18+ welcome comes first. After it, MGP is invite only: someone on the
+ * waitlist sees the waitlist (plus sign-in and the passes step) until they're in. The guards are
+ * flat, not nested, so a redirect never lands on a screen that is itself guarded.
+ */
+function RootStack({ welcomed }: { welcomed: boolean }) {
+  const c = useTheme();
+  const { status } = useAccess();
+  const waitlisted = status === 'waitlist';
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack screenOptions={{ headerShown: false }}>
-        {/* Until the welcome is done, every other screen sends you to it */}
-        <Stack.Protected guard={!!welcomed} redirectTo="/welcome">
+        <Stack.Protected guard={welcomed && !waitlisted} redirectTo={welcomed ? '/waitlist' : '/welcome'}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="game/[id]" />
           <Stack.Screen name="profile" options={{ presentation: 'card' }} />
-          <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
           <Stack.Screen name="get-started" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="analyst-history" options={{ presentation: 'modal' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={welcomed && waitlisted} redirectTo={welcomed ? '/' : '/welcome'}>
+          <Stack.Screen name="waitlist" options={{ gestureEnabled: false, animation: 'fade' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={welcomed} redirectTo="/welcome">
+          <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="youre-in" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
+          <Stack.Screen name="passes" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!welcomed} redirectTo="/">
           <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: 'fade' }} />
         </Stack.Protected>
       </Stack>
-      <InstallHint />
-    </TourProvider>
-    </ThemeProvider>
-    </WelcomeContext>
-    </AuthProvider>
+      {/* Just past the welcome, while the door is checked: no flash of the app before the waitlist */}
+      {welcomed && status === 'loading' ? (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={c.text} />
+        </View>
+      ) : null}
+    </View>
   );
 }

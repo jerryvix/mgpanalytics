@@ -8,9 +8,11 @@ import { Link } from 'expo-router';
 import type { ComponentRef, ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 
+import { PassAvatar } from '@/components/pass-avatar';
 import { NightIcon, type IconName, type IconWeight } from '@/components/night-icon';
 import { Font } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useAccess } from '@/lib/access';
 import type { OneLine } from '@/lib/feed';
 
 export function T({ children, style, weight = 'regular', size = 16, numberOfLines, selectable }: {
@@ -154,6 +156,7 @@ export function Wordmark({ height = 32 }: { height?: number }) {
 /** `profileRef` lets the first-run tour point at the Profile button (D-124). */
 export function TopBar({ profileRef }: { profileRef?: (view: ComponentRef<typeof View> | null) => void } = {}) {
   const c = useTheme();
+  const { me } = useAccess();
   return (
     <View style={styles.topbar}>
       <View style={{ position: 'absolute', left: 0, right: 0, top: 4, bottom: 0, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
@@ -165,7 +168,8 @@ export function TopBar({ profileRef }: { profileRef?: (view: ComponentRef<typeof
       <View ref={profileRef} collapsable={false}>
         <Link href="/profile" asChild>
           <Pressable accessibilityLabel="Profile" style={StyleSheet.flatten([styles.avatar, { backgroundColor: c.surfaceRaised }])}>
-            <Icon name="person.fill" size={16} />
+            {/* Your pass card picture (D-132), once you've picked one */}
+            {me?.avatarUrl ? <PassAvatar url={me.avatarUrl} size={34} ring={false} /> : <Icon name="person.fill" size={16} />}
           </Pressable>
         </Link>
       </View>

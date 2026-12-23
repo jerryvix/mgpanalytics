@@ -9,6 +9,10 @@
       "destination": "/api/get"
     },
     {
+      "source": "/i/:code",
+      "destination": "/api/invite?code=:code"
+    },
+    {
       "source": "/app",
       "destination": "/app/index.html"
     },

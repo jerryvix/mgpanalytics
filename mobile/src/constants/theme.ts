@@ -73,4 +73,6 @@ export const Font = {
   /** The detail font (D-064): small uppercase labels, sources, time lines. */
   mono: 'GeistMono_400Regular',
   monoMedium: 'GeistMono_500Medium',
+  /** Invite screens only (D-133): Anton, tall condensed uppercase headlines */
+  display: 'Anton_400Regular',
 } as const;

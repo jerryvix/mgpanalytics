@@ -9,6 +9,7 @@ import { Divider, Empty, Footer, SectionTitle, SourceNote, T, TopBar } from '@/c
 import { TAB_BAR_SPACE } from '@/constants/layout';
 import { useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
+import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { SPORT_LABEL, sportsSentence, useFeed, useSports, type Game } from '@/lib/feed';
 import { nextFirstRunStep } from '@/lib/onboarding';
@@ -24,12 +25,18 @@ export default function TodayScreen() {
   const asOf = games.map((g) => g.splitsAsOf).filter(Boolean).sort().pop();
   const tour = useTour();
   const { ready, signedIn } = useAuth();
-  // First run (D-124, D-125): Get Started for guests, then the tour, once today's games have
-  // loaded so the tour can point at one. Runs each time Today comes back into view.
+  const access = useAccess();
+  // First run (D-124, D-125, D-131): You're In and the passes step, Get Started for guests, then
+  // the tour, once today's games have loaded so the tour can point at one. Runs each time Today
+  // comes back into view.
   const settled = !loading || !!error;
+  const youreIn = !!access.welcomeFrom;
+  // Only once the server has answered: the passes step needs it (if it can't be reached, the app
+  // opens without the step)
+  const admitted = access.status === 'in' && access.me?.admitted === true;
   useFocusEffect(useCallback(() => {
-    if (settled && ready) nextFirstRunStep(!signedIn, tour.maybeStart);
-  }, [settled, ready, signedIn, tour]));
+    if (settled && ready && access.status !== 'loading') nextFirstRunStep({ isGuest: !signedIn, youreIn, admitted }, tour.maybeStart);
+  }, [settled, ready, signedIn, youreIn, admitted, access.status, tour]));
   const firstSport = sports.find((s) => games.some((g) => g.sport === s));
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.bg }}>

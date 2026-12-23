@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, RefreshCw, Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,12 @@ import {
   type Traction,
   type TractionDay,
 } from "@/lib/traction";
+import { INVITE_STATS_KEY } from "@/lib/inviteStats";
+import { InvitesSection } from "./InvitesSection";
 
 // Traction (owner decision, Nov 24): accounts, guests, daily active people and Analyst
 // use, from public.admin_traction (admins only; the RPC checks the role too). Days are
-// US Eastern.
+// US Eastern. The Invites section under it (InvitesSection) has its own RPC.
 //
 // Series colors are the dataviz reference palette's dark steps (blue, orange, aqua),
 // validated on this card's surface (#171a21): every pair clears the CVD and
@@ -282,12 +284,17 @@ export function TractionView({ t }: { t: Traction }) {
 }
 
 export function TractionCard() {
+  const queryClient = useQueryClient();
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["admin-traction", WINDOW_DAYS],
     queryFn: fetchTraction,
     staleTime: 60_000,
     retry: false,
   });
+  const refresh = () => {
+    refetch();
+    queryClient.invalidateQueries({ queryKey: INVITE_STATS_KEY });
+  };
 
   return (
     <Card className="bg-card border-terminal-cyan/30">
@@ -301,7 +308,7 @@ export function TractionCard() {
           {data?.generated_at ? (
             <span className="hidden text-[10px] text-muted-foreground sm:inline">Updated {easternDateTime(data.generated_at)}</span>
           ) : null}
-          <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[10px]" onClick={() => refetch()} disabled={isFetching}>
+          <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[10px]" onClick={refresh} disabled={isFetching}>
             <RefreshCw className={`w-3 h-3 ${isFetching ? "animate-spin" : ""}`} />
             Refresh
           </Button>
@@ -320,6 +327,8 @@ export function TractionCard() {
         ) : (
           <p className="py-4 text-[11px] text-muted-foreground">No traction data</p>
         )}
+        {/* Invites (admin_invite_stats): nothing shows if that RPC fails */}
+        <InvitesSection />
       </CardContent>
     </Card>
   );
