@@ -105,8 +105,8 @@ function PassesScreenBody() {
   };
 
   const head = onboarding
-    ? { eyebrow: 'Skip the Line', title: 'Send 5 Passes', sub: "You're in once 5 friends open their pass" }
-    : { eyebrow: 'Your Passes', title: `${plural(left, 'Pass', 'Passes')} Left`, sub: "Send passes to friends who aren't on MGP yet. A pass comes back if it isn't opened in 24 hours" };
+    ? { title: 'Send 5 Passes', sub: "You're in once 5 friends open their pass" }
+    : { title: `${plural(left, 'Pass', 'Passes')} Left`, sub: "Send passes to friends who aren't on MGP yet. A pass comes back if it isn't opened in 24 hours" };
 
   const buttonLabel = left === 0
     ? 'All 5 Passes Are Out'
@@ -124,7 +124,6 @@ function PassesScreenBody() {
       ) : null}
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: mode === 'yours' ? 4 : 28, paddingBottom: 24, gap: 22 }}>
         <View style={{ gap: 12 }}>
-          <Eyebrow>{head.eyebrow}</Eyebrow>
           <Display size={50}>{head.title}</Display>
           <T size={16} style={{ color: c.textSecondary, textAlign: 'center', lineHeight: 22 }}>{head.sub}</T>
           {mode === 'yours' && opened > 0 ? (
