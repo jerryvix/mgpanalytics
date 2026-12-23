@@ -1,5 +1,5 @@
 /**
- * You're In (D-131, D-137): the moment the door opens (5 friends opened their passes, or the
+ * You're In (D-131, D-140): the moment the door opens (5 passes sent, or the
  * waitlist let them in). The foil ticket with their own picture, then the tour.
  */
 import { Image } from 'expo-image';
@@ -27,7 +27,7 @@ function YoureInScreenBody() {
   const c = useTheme();
   const { me, clearWelcome } = useAccess();
   const names = passNames(me?.name);
-  const opened = Math.min(me?.accepted ?? 0, 5);
+  const sent = me?.sent ?? 0;
 
   useEffect(() => {
     clearWelcome();
@@ -47,7 +47,7 @@ function YoureInScreenBody() {
       <SafeAreaView edges={['bottom']} style={{ flex: 1, paddingHorizontal: 20, paddingBottom: 12 }}>
         <View style={{ alignItems: 'center', gap: 10, marginTop: -8 }}>
           <Display size={46} numberOfLines={1}>{"You're In"}</Display>
-          {opened >= 5 ? <T size={22} weight="semibold" style={{ color: c.textSecondary, textAlign: 'center' }}>5 friends opened your passes</T> : null}
+          {sent >= 5 ? <T size={22} weight="semibold" style={{ color: c.textSecondary, textAlign: 'center' }}>Your 5 passes are out</T> : null}
           <T size={15} style={{ color: c.textTertiary }}>{"Here's where everything is"}</T>
         </View>
         <View style={{ flex: 1 }} />
