@@ -875,3 +875,8 @@ It returns `{candidate_id, sentence, show_ticker, reason}`.
 - **Guests:** an anonymous session doesn't join the waitlist until it signs in, so the 24 hours can't let in someone MGP has no email for. A phone let in before still opens (D-131).
 - **Download:** invites open the web app (the same app) until MGP is on the App Store; then the link page's iPhone Accept opens the App Store and the app takes the pass from the clipboard (D-135).
 - Migration `20261223080000_door_send_five.sql`, checked on a local Postgres (sending 5 alone doesn't let you in; guests and members don't count; a new person counts once; the 5th lets the sender in; the waitlist still opens after 24 hours for signed-in people only).
+
+### D-138 Invite links switch to the App Store by themselves on launch day
+**Date:** 2026-12-23 · **By:** Owner ("the app is being reviewed... I just want to have this straight out and ready to go... a quick low lift to switch it when the App Store is ready"; no TestFlight public link in between)
+- **What:** the invite page, shared game links and /get ask Apple's public lookup (itunes.apple.com/lookup, at most every 10 minutes, 1.5-second limit) whether MGP is listed. Once it is, an iPhone's Accept Your Pass copies the pass and opens https://apps.apple.com/app/id6838568637, and the app takes the pass from the clipboard on first open (D-135). Until then, and whenever Apple doesn't answer, every phone uses the web app as today.
+- **Override:** `MGP_DOWNLOAD_URL` on Vercel still wins if it's ever set. No TestFlight public link is built.

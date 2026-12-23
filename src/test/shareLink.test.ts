@@ -196,7 +196,8 @@ describe("share links that carry a pass", () => {
     const fetchMock = mockFetch(RAW);
     const { status, headers, body } = await call({ p: CODE.toUpperCase() });
     expect(status).toBe(200);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // The game, the pass, and Apple's listing (for the download link, D-138)
+    expect(fetchMock.mock.calls.filter(([u]) => !String(u).includes("itunes.apple.com"))).toHaveLength(2);
     const passCall = fetchMock.mock.calls.find(([u]) => u === GET_PASS) as unknown as [string, RequestInit];
     expect(JSON.parse(String(passCall[1].body))).toEqual({ p_code: CODE });
     expect(passCall[1].headers).toMatchObject({ apikey: "sb_publishable_zYMfs9g0myTf6pmh2Y-oJQ_qNkvxNLF" });

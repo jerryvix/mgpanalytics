@@ -220,7 +220,7 @@ describe("the /i/<code> handler", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { status, headers, body } = await call(CODE.toUpperCase());
     expect(status).toBe(200);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.filter(([u]) => !String(u).includes("itunes.apple.com"))).toHaveLength(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://vwezujtftfccamoduglp.supabase.co/rest/v1/rpc/get_pass");
     expect(init.method).toBe("POST");

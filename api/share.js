@@ -28,6 +28,38 @@ const APP_STORE_ID = "6838568637";
  */
 export const DOWNLOAD_URL = process.env.MGP_DOWNLOAD_URL || "";
 
+export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+const STORE_CHECK_MS = 10 * 60 * 1000;
+let storeCheck = { at: 0, live: false };
+
+/**
+ * The download link for this request (D-138). MGP_DOWNLOAD_URL wins when it's set. Otherwise the
+ * App Store, as soon as Apple's public lookup lists MGP (checked at most every 10 minutes), so
+ * invites switch to the App Store by themselves on launch day with nothing to change. Until then,
+ * or if Apple doesn't answer within 1.5 seconds, "" (every phone uses the web app).
+ */
+export async function resolveDownload({ fetcher = fetch, now = Date.now() } = {}) {
+  if (DOWNLOAD_URL) return DOWNLOAD_URL;
+  if (now - storeCheck.at < STORE_CHECK_MS) return storeCheck.live ? APP_STORE_URL : "";
+  let live = storeCheck.live;
+  try {
+    const signal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(1500) : undefined;
+    const r = await fetcher(`https://itunes.apple.com/lookup?id=${APP_STORE_ID}&country=us`, { signal });
+    if (r.ok) live = Number((await r.json())?.resultCount) > 0;
+  } catch {
+    // keep the last answer; ask again next time
+    storeCheck = { at: now - STORE_CHECK_MS + 60 * 1000, live };
+    return live ? APP_STORE_URL : "";
+  }
+  storeCheck = { at: now, live };
+  return live ? APP_STORE_URL : "";
+}
+
+/** Tests only: forget the last App Store check */
+export function resetStoreCheck() {
+  storeCheck = { at: 0, live: false };
+}
+
 /** Returns { sport, id, date } for a valid request, or null. */
 export function parseShareParams(query) {
   const sport = String(query.sport ?? "").toLowerCase();
@@ -231,5 +263,5 @@ export default async function handler(req, res) {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   // A pass changes (seats taken, expired), so a page with one is kept briefly; a failed lookup even less
   res.setHeader("Cache-Control", code ? `public, max-age=0, s-maxage=${pass ? 30 : 5}` : "public, s-maxage=300, stale-while-revalidate=600");
-  res.status(200).send(sharePage({ params, game, code, pass }));
+  res.status(200).send(sharePage({ params, game, code, pass, download: await resolveDownload() }));
 }
