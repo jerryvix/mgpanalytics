@@ -880,3 +880,8 @@ It returns `{candidate_id, sentence, show_ticker, reason}`.
 **Date:** 2026-12-23 · **By:** Owner ("the app is being reviewed... I just want to have this straight out and ready to go... a quick low lift to switch it when the App Store is ready"; no TestFlight public link in between)
 - **What:** the invite page, shared game links and /get ask Apple's public lookup (itunes.apple.com/lookup, at most every 10 minutes, 1.5-second limit) whether MGP is listed. Once it is, an iPhone's Accept Your Pass copies the pass and opens https://apps.apple.com/app/id6838568637, and the app takes the pass from the clipboard on first open (D-135). Until then, and whenever Apple doesn't answer, every phone uses the web app as today.
 - **Override:** `MGP_DOWNLOAD_URL` on Vercel still wins if it's ever set. No TestFlight public link is built.
+
+### D-139 Invite Only as a score bug; no small labels above onboarding titles
+**Date:** 2026-12-23 · **By:** Owner (picked option C of three; "remove all these identifiers")
+- The link page's Invite Only tag is bold slanted Barlow Condensed italic on a solid MGP green chip, like a TV score bug (it replaced thin tracked mono letters in a gray outline, which read as generic). "MGP is early access" is set to the tag's size, 16px.
+- The small tracked labels above the onboarding titles are gone: Invite Only (sign-in), Your Pass Card, Skip the Line, Your Passes, Waitlist. The link page keeps its Invite Only tag.

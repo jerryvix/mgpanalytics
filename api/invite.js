@@ -159,12 +159,15 @@ const STYLE = `
   .wrap { position: relative; flex: 1; display: flex; flex-direction: column; padding: 40px 20px max(26px, env(safe-area-inset-bottom)); }
   .top { display: flex; justify-content: space-between; align-items: center; }
   .mark { font-family: Anton, Impact, sans-serif; font-size: 24px; line-height: 30px; letter-spacing: 1px; }
-  .pill { font-family: "Geist Mono", ui-monospace, monospace; font-size: 11px; letter-spacing: 2.5px; border: 1px solid rgba(245,245,247,0.4); border-radius: 12px; padding: 5px 10px; }
+  /* Invite Only as a TV score bug (owner pick, Dec 23): slanted italic on a solid green chip */
+  .pill { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-style: italic; font-weight: 700; font-size: 16px; line-height: 20px;
+    letter-spacing: 0.5px; text-transform: uppercase; color: #050607; background: #2FE38A; border-radius: 3px; padding: 3px 12px; transform: skewX(-12deg); }
+  .pill span { display: inline-block; transform: skewX(12deg); }
   .grow { flex: 1; min-height: 56px; }
   h1 { margin: 0; font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase;
        font-size: clamp(56px, min(22vw, 10.6svh), 86px); line-height: 0.93; letter-spacing: -0.5px; }
   .ended h1 { margin-top: 18px; font-size: clamp(56px, min(20.5vw, 10svh), 80px); line-height: 0.95; letter-spacing: 0; }
-  .sub { margin: 14px 0 0; font-size: 17px; color: #A1A1A6; }
+  .sub { margin: 14px 0 0; font-size: 16px; color: #A1A1A6; }
   .card { margin-top: 22px; background: rgba(22,22,24,0.92); border: 1px solid #2A2A2D; border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
   .who { display: flex; align-items: center; gap: 14px; }
   .av { position: relative; flex-shrink: 0; width: 54px; height: 54px; border-radius: 50%; overflow: hidden; background: #3A3A3D; border: 2px solid #F5F5F7;
@@ -232,7 +235,7 @@ function openBody(code, pass, now, download = DOWNLOAD_URL) {
   return `<main class="page">
 <div class="shade"></div>
 <div class="wrap">
-  <div class="top"><div class="mark">MGP</div><div class="pill">INVITE ONLY</div></div>
+  <div class="top"><div class="mark">MGP</div><div class="pill"><span>Invite Only</span></div></div>
   <div class="grow"></div>
   <h1>The numbers behind every game</h1>
   <p class="sub">MGP is early access</p>
@@ -257,7 +260,7 @@ function endedBody(pass) {
   return `<main class="page ended">
 <div class="shade"></div>
 <div class="wrap">
-  <div class="top"><div class="mark">MGP</div><div class="pill">INVITE ONLY</div></div>
+  <div class="top"><div class="mark">MGP</div><div class="pill"><span>Invite Only</span></div></div>
   <div class="grow"></div>
   ${avatar(pass, true)}
   <h1>${copy.headline}</h1>
@@ -300,7 +303,7 @@ export function invitePage({ code, pass, now = Date.now(), download = DOWNLOAD_U
 <link rel="preload" as="image" href="/invite/lights.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Geist:wght@400;600;700&family=Geist+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Geist:wght@400;600;700&family=Geist+Mono:wght@500&family=Barlow+Condensed:ital,wght@1,700&display=swap">
 <style>${STYLE}</style>
 </head>
 <body>

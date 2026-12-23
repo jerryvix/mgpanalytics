@@ -65,7 +65,6 @@ function WaitlistScreenBody() {
           <View style={{ flex: 1 }} />
           <View style={{ alignItems: 'center', gap: 10 }}>
             {inviter ? <PassAvatar url={inviter.avatar_url} initials={inviter.initials} size={72} /> : null}
-            <Eyebrow>Invite Only</Eyebrow>
             <Display size={60}>{first ? `${first} Invited You` : 'Claim Your Spot'}</Display>
             <T size={16} style={{ color: c.textSecondary, textAlign: 'center', lineHeight: 22, maxWidth: 300 }}>Sign in to claim your spot</T>
           </View>
@@ -87,7 +86,6 @@ function WaitlistScreenBody() {
       <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, paddingHorizontal: 20, paddingBottom: 8 }}>
         <View style={{ flex: 1 }} />
         <View style={{ alignItems: 'center', gap: 10 }}>
-          <Eyebrow>Waitlist</Eyebrow>
           <Display size={70}>{"You're on the List"}</Display>
           <T size={20} weight="semibold" style={{ marginTop: 8 }}>Skip the line</T>
           <T size={16} style={{ color: c.textSecondary, textAlign: 'center', lineHeight: 22, maxWidth: 300 }}>{"Once 5 friends open your passes, you're in"}</T>
