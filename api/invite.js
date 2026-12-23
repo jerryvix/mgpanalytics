@@ -188,7 +188,7 @@ const STYLE = `
 `;
 
 function openBody(code, pass, now, download = DOWNLOAD_URL) {
-  const name = pass.firstName ? `${escapeHtml(pass.firstName)} got you in` : "A friend got you in";
+  const name = pass.firstName ? `${escapeHtml(pass.firstName)} invited you` : "A friend invited you";
   const left = pass.expiresAt === null ? "PASSES LAST 24 HOURS" : `PASS EXPIRES IN ${formatCountdown(pass.expiresAt - now)}`;
   const accept = code ? `/app/?pass=${code}` : "/app/";
   // The countdown ticks in the page; at zero the pass is done, so the button becomes Join the List

@@ -30,7 +30,7 @@ export default function TodayScreen() {
   // the tour, once today's games have loaded so the tour can point at one. Runs each time Today
   // comes back into view.
   const settled = !loading || !!error;
-  const youreIn = !!access.welcomeFrom;
+  const youreIn = access.justIn;
   // Only once the server has answered: the passes step needs it (if it can't be reached, the app
   // opens without the step)
   const admitted = access.status === 'in' && access.me?.admitted === true;

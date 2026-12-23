@@ -128,7 +128,7 @@ describe("the pass page", () => {
     const html = invitePage({ code: CODE, pass: readPass(RAW), now: NOW });
     expect(html).toContain("<h1>The numbers behind every game</h1>");
     expect(html).toContain("MGP is early access");
-    expect(html).toContain(">Jerry got you in<");
+    expect(html).toContain(">Jerry invited you<");
     expect(html).toContain("PASS EXPIRES IN 23:41:08");
     expect(html).toContain(`<a class="go" id="go" href="/app/?pass=${CODE}">Accept Your Pass</a>`);
     expect(html).toContain('<img src="https://lh3.googleusercontent.com/a/ACg8ocK=s96-c"');
@@ -152,7 +152,7 @@ describe("the pass page", () => {
 
   it("without a name: a friend, the MGP mark and a title for you", () => {
     const html = invitePage({ code: CODE, pass: readPass({ ...RAW, first_name: null, short_name: null, initials: null, avatar_url: null }), now: NOW });
-    expect(html).toContain(">A friend got you in<");
+    expect(html).toContain(">A friend invited you<");
     expect(html).toContain('<div class="av mgp" aria-hidden="true">MGP</div>');
     expect(html).toContain('<meta property="og:title" content="You got a pass to MGP">');
   });
@@ -187,7 +187,7 @@ describe("the pass page", () => {
     const html = invitePage({ code: CODE, pass: readPass({ ...RAW, first_name: '<img src=x onerror="a">', short_name: "<b>", initials: "<" }), now: NOW });
     expect(html).not.toContain("<img src=x");
     expect(html).not.toContain("<b>");
-    expect(html).toContain("&lt;img src=x onerror=&quot;a&quot;&gt; got you in");
+    expect(html).toContain("&lt;img src=x onerror=&quot;a&quot;&gt; invited you");
     expect(html).toContain('<div class="av" aria-hidden="true">&lt;<img');
   });
 
@@ -228,7 +228,7 @@ describe("the /i/<code> handler", () => {
     expect(JSON.parse(String(init.body))).toEqual({ p_code: CODE });
     expect(headers["Content-Type"]).toBe("text/html; charset=utf-8");
     expect(headers["Cache-Control"]).toBe("public, max-age=0, s-maxage=30");
-    expect(body).toContain(">Jerry got you in<");
+    expect(body).toContain(">Jerry invited you<");
   });
 
   it("never looks up a code that can't be a pass", async () => {
@@ -249,7 +249,7 @@ describe("the /i/<code> handler", () => {
       vi.stubGlobal("fetch", vi.fn(fail));
       const { status, body, headers } = await call(CODE);
       expect(status).toBe(200);
-      expect(body).toContain(">A friend got you in<");
+      expect(body).toContain(">A friend invited you<");
       expect(body).toContain("PASSES LAST 24 HOURS");
       expect(body).toContain(`href="/app/?pass=${CODE}">Accept Your Pass</a>`);
       expect(headers["Cache-Control"]).toBe("public, max-age=0, s-maxage=5");

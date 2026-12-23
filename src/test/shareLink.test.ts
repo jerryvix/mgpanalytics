@@ -149,7 +149,7 @@ describe("share links that carry a pass", () => {
     return { headers, status, body };
   };
 
-  it("an open pass keeps the game card, then shows who got you in, the countdown and Accept Your Pass", () => {
+  it("an open pass keeps the game card, then shows who invited you, the countdown and Accept Your Pass", () => {
     const pass = { status: "open", firstName: "Jerry", shortName: "Jerry V", initials: "JV", avatarUrl: RAW.avatar_url, expiresAt: Date.parse(RAW.expires_at) };
     const html = sharePage({ params, game, download: "", code: CODE, pass, now: NOW });
     // Previews: the same game card and title; the page address carries the pass
@@ -158,7 +158,7 @@ describe("share links that carry a pass", () => {
     expect(html).toContain('<meta property="og:url" content="https://www.mgp-analytics.com/g/nfl/401873081?d=2026-11-26&amp;p=k7m2pq9xzr">');
     expect(html).toContain('<img class="card" src="https://vwezujtftfccamoduglp.supabase.co/functions/v1/share-card?sport=nfl');
     const text = visible(html);
-    expect(text).toEqual(["JV", "Jerry got you in", "PASS EXPIRES IN 47:05:09", "Accept Your Pass", "Free, on any phone. Betting Splits, trends and Capper Picks for every game"]);
+    expect(text).toEqual(["JV", "Jerry invited you", "PASS EXPIRES IN 47:05:09", "Accept Your Pass", "Free, on any phone. Betting Splits, trends and Capper Picks for every game"]);
     expect(html).toContain(`<a class="go" id="go" href="${ACCEPT}">Accept Your Pass</a>`);
     expect(html).toContain(`<img src="${RAW.avatar_url}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`);
     // The person stays to see the content and the way in: no redirect, no other button
@@ -179,7 +179,7 @@ describe("share links that carry a pass", () => {
     for (const status of ["used", "expired"] as const) {
       const html = sharePage({ params, game, download: "", code: CODE, pass: { ...UNKNOWN, firstName: "Jerry", status } });
       expect(html).not.toContain("Accept Your Pass");
-      expect(html).not.toContain("got you in");
+      expect(html).not.toContain("invited you");
       expect(html).toContain('location.replace("https://www.mgp-analytics.com/app/game/401873081?sport=NFL&date=2026-11-26")');
       expect(html).toContain(">Join the List</a>");
       expect(html).toContain(`<p>${endedLine(status)}</p>`);
@@ -201,7 +201,7 @@ describe("share links that carry a pass", () => {
     expect(JSON.parse(String(passCall[1].body))).toEqual({ p_code: CODE });
     expect(passCall[1].headers).toMatchObject({ apikey: "sb_publishable_zYMfs9g0myTf6pmh2Y-oJQ_qNkvxNLF" });
     expect(headers["Cache-Control"]).toBe("public, max-age=0, s-maxage=30");
-    expect(body).toContain(">Jerry got you in<");
+    expect(body).toContain(">Jerry invited you<");
     expect(body).toContain('content="Bears at Lions · CHI -1.5 · O/U 55.5"');
     expect(body).toContain(`href="${ACCEPT}">Accept Your Pass</a>`);
   });
@@ -218,7 +218,7 @@ describe("share links that carry a pass", () => {
   it("if the lookup fails, still shows the way in without a name", async () => {
     mockFetch(null, { passFails: true });
     const { body, headers } = await call({ p: CODE });
-    expect(body).toContain(">A friend got you in<");
+    expect(body).toContain(">A friend invited you<");
     expect(body).toContain("MGP IS INVITE ONLY");
     expect(body).toContain(`href="${ACCEPT}">Accept Your Pass</a>`);
     expect(body).not.toContain("location.replace");
@@ -241,7 +241,7 @@ describe("share links that carry a pass", () => {
   it("escapes the sharer's name and drops photos MGP doesn't allow", () => {
     const html = sharePage({ params, game, download: "", code: CODE, pass: { ...UNKNOWN, status: "open", firstName: '<b>"x"', initials: "<", avatarUrl: "https://evil.example.com/x.png" } });
     expect(html).not.toContain('<b>"x"');
-    expect(html).toContain("&lt;b&gt;&quot;x&quot; got you in");
+    expect(html).toContain("&lt;b&gt;&quot;x&quot; invited you");
     expect(html).not.toContain("evil.example.com");
   });
 });

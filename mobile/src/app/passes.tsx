@@ -1,15 +1,14 @@
 /**
- * Passes (D-131): send 5. Three ways in:
- * - from=welcome: right after You're In, "Last Step: Send 5 Passes to Continue". Not Now asks
- *   "Are you sure?" and then lets you skip (sending isn't required, App Review 5.1.1(v)).
- * - from=waitlist: sending 5 skips the line.
+ * Passes (D-131, D-137). Two ways in:
+ * - from=door: everyone new, right after signing in. Pick Your Look opens first, then Send 5
+ *   Passes; they're in once 5 people new to MGP open them. Join the Waitlist skips sending, in
+ *   one tap (sending isn't required, App Review 5.1.1(v); owner: "I don't want to deter people").
  * - Profile, or once for everyone already in: your passes, 5 out at a time.
- * Before the first pass goes out you pick your look (a photo or a sports avatar, D-132).
  */
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { passMessage, passNames } from '@shared/invite/pass';
@@ -22,7 +21,10 @@ import { useAccess } from '@/lib/access';
 import { rememberPassesIntro } from '@/lib/onboarding';
 import { sendPass } from '@/lib/passes';
 
-type Mode = 'welcome' | 'waitlist' | 'yours';
+type Mode = 'door' | 'yours';
+
+/** Pick Your Look opens by itself once per app launch on the door */
+const door = { cardAsked: false };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -37,21 +39,19 @@ export default function PassesScreen() {
 function PassesScreenBody() {
   const c = useTheme();
   const { from } = useLocalSearchParams<{ from?: string }>();
-  const mode: Mode = from === 'welcome' ? 'welcome' : from === 'waitlist' ? 'waitlist' : 'yours';
+  const mode: Mode = from === 'door' || from === 'waitlist' || from === 'welcome' ? 'door' : 'yours';
   const { me, status, apply } = useAccess();
   const [cardOpen, setCardOpen] = useState(false);
-  const [sureOpen, setSureOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const sendAfterCard = useRef(false);
-  const askedForCard = useRef(false);
 
   const sent = me?.sent ?? 0;
   const out = me?.out ?? 0;
   const left = Math.max(0, 5 - out);
   const hasCard = !!me?.name && !!me?.avatarUrl;
-  const onboarding = mode !== 'yours';
-  const done = onboarding && sent >= 5 && status === 'in';
+  const onboarding = mode === 'door';
+  const opened = me?.accepted ?? 0;
   const filled = onboarding ? Math.min(sent, 5) : Math.min(out, 5);
   const names = passNames(me?.name);
 
@@ -59,20 +59,27 @@ function PassesScreenBody() {
     rememberPassesIntro();
   }, []);
 
-  // Straight from You're In with no picture yet: pick your look first
+  // Just signed in: name and look first (Apple or Google may have filled them in already)
   useEffect(() => {
-    if (me && !hasCard && mode === 'welcome' && !askedForCard.current) {
-      askedForCard.current = true;
-      setCardOpen(true);
+    if (me && mode === 'door' && !door.cardAsked) {
+      // Once the screen has slid in (a newer `me` restarts the wait rather than skipping it)
+      const t = setTimeout(() => {
+        door.cardAsked = true;
+        setCardOpen(true);
+      }, 350);
+      return () => clearTimeout(t);
     }
-  }, [me, hasCard, mode]);
+  }, [me, mode]);
 
-  const leave = () => {
-    if (done) {
+  // In (5 friends opened their passes): on to You're In and the tour
+  useEffect(() => {
+    if (mode === 'door' && status === 'in') {
       if (router.canDismiss()) router.dismissAll();
       else router.replace('/');
-      return;
     }
+  }, [mode, status]);
+
+  const leave = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/');
   };
@@ -91,25 +98,19 @@ function PassesScreenBody() {
       apply(r.state);
       if (r.kind === 'copied') setNote('Link copied. Paste it in a text to a friend');
     } else if (r.kind === 'no_passes') {
-      Alert.alert('All 5 Passes Are Out', 'A pass comes back when a friend gets in, or after 24 hours');
+      Alert.alert('All 5 Passes Are Out', 'A pass comes back when a friend opens it, or after 24 hours');
     } else if (r.kind === 'error') {
       Alert.alert("Your Pass Didn't Send", r.message);
     }
   };
 
-  const head = done
-    ? { eyebrow: 'All 5 Sent', title: "You're In", sub: 'Your friends get in the moment they tap their pass' }
-    : mode === 'welcome'
-      ? { eyebrow: 'Last Step', title: 'Send 5 Passes to Continue', sub: 'Each pass gets a friend in right away' }
-      : mode === 'waitlist'
-        ? { eyebrow: 'Skip the Line', title: 'Send 5 Passes', sub: "Each pass gets a friend in right away. Send 5 and you're in" }
-        : { eyebrow: 'Your Passes', title: `${plural(left, 'Pass', 'Passes')} Left`, sub: "Each pass gets a friend in right away. If they don't use it in 24 hours, it comes back" };
+  const head = onboarding
+    ? { eyebrow: 'Skip the Line', title: 'Send 5 Passes', sub: "You're in once 5 friends open their pass" }
+    : { eyebrow: 'Your Passes', title: `${plural(left, 'Pass', 'Passes')} Left`, sub: "Send passes to friends who aren't on MGP yet. A pass comes back if it isn't opened in 24 hours" };
 
-  const buttonLabel = done
-    ? "Open Today's Games"
-    : onboarding
-      ? `Send Pass ${Math.min(sent + 1, 5)}`
-      : left > 0 ? 'Send a Pass' : 'All 5 Passes Are Out';
+  const buttonLabel = left === 0
+    ? 'All 5 Passes Are Out'
+    : onboarding && sent < 5 ? `Send Pass ${sent + 1}` : 'Send a Pass';
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: c.bg }}>
@@ -126,8 +127,8 @@ function PassesScreenBody() {
           <Eyebrow>{head.eyebrow}</Eyebrow>
           <Display size={50}>{head.title}</Display>
           <T size={16} style={{ color: c.textSecondary, textAlign: 'center', lineHeight: 22 }}>{head.sub}</T>
-          {mode === 'yours' && (me?.accepted ?? 0) > 0 ? (
-            <Eyebrow style={{ color: c.brand }}>{`${plural(me?.accepted ?? 0, 'friend', 'friends')} got in`}</Eyebrow>
+          {mode === 'yours' && opened > 0 ? (
+            <Eyebrow style={{ color: c.brand }}>{`${plural(opened, 'friend', 'friends')} opened your passes`}</Eyebrow>
           ) : null}
         </View>
 
@@ -166,11 +167,11 @@ function PassesScreenBody() {
       </ScrollView>
 
       <View style={{ paddingHorizontal: 20, paddingTop: 6, gap: 10 }}>
-        {onboarding && !done ? <Eyebrow style={{ color: c.text }}>{`${Math.min(sent, 5)} of 5 sent`}</Eyebrow> : null}
-        <GreenButton label={buttonLabel} onPress={done ? leave : send} busy={sending} disabled={!done && !onboarding && left === 0} />
-        {done || mode === 'yours' ? <View style={{ height: 8 }} /> : (
-          <QuietButton label="Not Now" onPress={() => (mode === 'welcome' ? setSureOpen(true) : leave())} />
-        )}
+        {onboarding ? (
+          <Eyebrow style={{ color: opened > 0 ? c.brand : c.text }}>{`${Math.min(sent, 5)} of 5 sent · ${Math.min(opened, 5)} opened`}</Eyebrow>
+        ) : null}
+        <GreenButton label={buttonLabel} onPress={send} busy={sending} disabled={left === 0} />
+        {onboarding ? <QuietButton label="Join the Waitlist" onPress={leave} /> : <View style={{ height: 8 }} />}
       </View>
 
       <PassCardSheet visible={cardOpen} onClose={() => setCardOpen(false)}
@@ -182,20 +183,6 @@ function PassesScreenBody() {
           }
         }} />
 
-      <Modal visible={sureOpen} transparent animationType="fade" onRequestClose={() => setSureOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' }}>
-          <SafeAreaView edges={['bottom']} style={{ backgroundColor: c.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, borderColor: c.surfaceRaised, overflow: 'hidden' }}>
-            <Image source={ART.fan} style={{ width: '100%', height: 210 }} contentFit="cover" contentPosition={{ top: '30%' }} />
-            <View style={{ paddingHorizontal: 22, paddingBottom: 10, alignItems: 'center', gap: 10 }}>
-              <Display size={46} style={{ marginTop: -8 }}>Are You Sure?</Display>
-              <T size={16} style={{ color: c.textSecondary, textAlign: 'center', lineHeight: 22, maxWidth: 300 }}>A pass gets a friend in right away. Without one, they wait on the list</T>
-              <Eyebrow style={{ color: c.text, marginTop: 6 }}>{`${plural(Math.max(0, 5 - sent), 'pass', 'passes')} left to send`}</Eyebrow>
-              <GreenButton label="Keep Sending" onPress={() => setSureOpen(false)} style={{ alignSelf: 'stretch', marginTop: 8 }} />
-              <QuietButton label="Skip for Now" onPress={() => { setSureOpen(false); leave(); }} />
-            </View>
-          </SafeAreaView>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }

@@ -1,7 +1,9 @@
 /**
- * The door (D-131): MGP is invite only. A pass from a friend gets you in right away; without one
- * you land on the waitlist, and sending 5 passes skips it. The server also lets everyone on the
- * waitlist in 24 hours after they joined it, and the app never says so (owner, Dec 23).
+ * The door (D-131, D-137): MGP is invite only. Everyone new signs in (Apple, Google or email),
+ * picks a name and a look, then sends 5 passes or joins the waitlist. They're in once 5 people new
+ * to MGP open their passes. A friend's pass brings you to the door and says who invited you; it
+ * doesn't let you in by itself. The server also lets everyone on the waitlist in 24 hours after
+ * they joined it, and the app never says so (owner, Dec 23).
  *
  * - A pass arrives as mgp-analytics.com/app/?pass=<code> (the web app, from the link page's
  *   Accept button) or mgp://pass/<code> (the app, see +native-intent.tsx), or pasted on the
@@ -35,9 +37,11 @@ export type Me = {
   sent: number;
   /** Sent, not used yet and not expired: at most 5 */
   out: number;
-  /** Friends who got in with this person's passes */
+  /** People new to MGP who opened this person's passes: 5 let them in */
   accepted: number;
   invitedBy: Inviter | null;
+  /** Not signed in yet (a guest session): the door asks them to sign in first */
+  guest: boolean;
 };
 
 export type PassOutcome = 'accepted' | 'already_in' | 'own' | 'expired' | 'used' | 'not_found' | 'error';
@@ -46,8 +50,10 @@ type Status = 'loading' | 'in' | 'waitlist';
 type Access = {
   status: Status;
   me: Me | null;
-  /** Just got in with a friend's pass: You're In shows next */
-  welcomeFrom: Inviter | null;
+  /** Just got in (5 friends opened their passes, or the waitlist opened): You're In shows next */
+  justIn: boolean;
+  /** Who invited this person: from their account, or from the pass they opened before signing in */
+  inviter: Inviter | null;
   /** The pass this person opened didn't work */
   passProblem: 'expired' | 'used' | 'not_found' | null;
   /** Takes the state my_access(), set_my_card() and mark_pass_sent() return */
@@ -78,6 +84,7 @@ export function parseMe(raw: unknown): Me | null {
     out: num(r.out),
     accepted: num(r.accepted),
     invitedBy: inviterFrom(r.invited_by),
+    guest: r.guest === true,
   };
 }
 
@@ -154,7 +161,8 @@ function rememberAdmitted() {
 const AccessContext = createContext<Access>({
   status: 'in',
   me: null,
-  welcomeFrom: null,
+  justIn: false,
+  inviter: null,
   passProblem: null,
   apply: () => undefined,
   refresh: async () => undefined,
@@ -165,9 +173,11 @@ const AccessContext = createContext<Access>({
 export function AccessProvider({ children }: { children: ReactNode }) {
   const { user, ready } = useAuth();
   const uid = user?.id;
+  const guest = !!user?.is_anonymous;
   const [status, setStatus] = useState<Status>('loading');
   const [me, setMe] = useState<Me | null>(null);
-  const [welcomeFrom, setWelcomeFrom] = useState<Inviter | null>(null);
+  const [justIn, setJustIn] = useState(false);
+  const [passInviter, setPassInviter] = useState<Inviter | null>(null);
   const [passProblem, setPassProblem] = useState<Access['passProblem']>(null);
   const statusRef = useRef<Status>('loading');
   const checking = useRef<Promise<void> | null>(null);
@@ -192,6 +202,7 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     const next = parseMe(raw);
     if (!next) return;
     setMe(next);
+    if (next.admitted && statusRef.current === 'waitlist') setJustIn(true);
     if (next.admitted) rememberAdmitted();
     setBoth(next.admitted ? 'in' : 'waitlist');
   }, [setBoth]);
@@ -203,7 +214,6 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     if (s === 'signed_out') return 'error';
     clearPendingPass();
     if (s === 'accepted') {
-      setWelcomeFrom(inviterFrom(data));
       setPassProblem(null);
     } else if (s === 'expired' || s === 'used' || s === 'not_found') {
       setPassProblem(s);
@@ -218,7 +228,8 @@ export function AccessProvider({ children }: { children: ReactNode }) {
       await boot;
       lastCheck.current = Date.now();
       try {
-        if (pendingPass) await accept(pendingPass);
+        // A pass counts once its new person signs in; a guest keeps it until then
+        if (pendingPass && !guest) await accept(pendingPass);
         const { data, error } = await supabase.rpc('my_access', { p_device_admitted: deviceAdmitted });
         if (error || !parseMe(data)) {
           if (statusRef.current === 'loading') setBoth('in');
@@ -232,7 +243,26 @@ export function AccessProvider({ children }: { children: ReactNode }) {
       checking.current = null;
     });
     return checking.current;
-  }, [uid, accept, apply, setBoth]);
+  }, [uid, guest, accept, apply, setBoth]);
+
+  // Who sent the pass this phone is holding, for the door before sign-in ("Jerry Invited You")
+  useEffect(() => {
+    const look = async () => {
+      await boot;
+      if (!pendingPass) return;
+      const { data } = await supabase.rpc('get_pass', { p_code: pendingPass });
+      const who = inviterFrom(data);
+      if (who?.first_name) setPassInviter(who);
+    };
+    look().catch(() => undefined);
+    const onPass = () => {
+      look().catch(() => undefined);
+    };
+    pendingListeners.add(onPass);
+    return () => {
+      pendingListeners.delete(onPass);
+    };
+  }, []);
 
   // Launch, a new session (guest, sign in, sign out) and a pass link while the app is open
   useEffect(() => {
@@ -265,13 +295,14 @@ export function AccessProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Access>(() => ({
     status,
     me,
-    welcomeFrom,
+    justIn,
+    inviter: me?.invitedBy ?? passInviter,
     passProblem,
     apply,
     refresh: check,
     acceptPassLink,
-    clearWelcome: () => setWelcomeFrom(null),
-  }), [status, me, welcomeFrom, passProblem, apply, check, acceptPassLink]);
+    clearWelcome: () => setJustIn(false),
+  }), [status, me, justIn, passInviter, passProblem, apply, check, acceptPassLink]);
 
   return <AccessContext.Provider value={value}>{children}</AccessContext.Provider>;
 }
