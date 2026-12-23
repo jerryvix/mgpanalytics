@@ -27,6 +27,7 @@ scripts/ops/         ops tooling (health check)
 npm install
 npm run dev      # http://localhost:8080
 npm test         # vitest
+npm run e2e      # onboarding walked in a browser (Playwright, Supabase faked); also runs on every PR
 npm run lint
 npm run build
 ```

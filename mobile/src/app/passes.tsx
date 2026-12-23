@@ -8,7 +8,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { passMessage, passNames } from '@shared/invite/pass';
@@ -99,15 +99,17 @@ function PassesScreenBody() {
       return;
     }
     setSending(true);
+    // Alert does nothing on the web, so the web app shows the message under the button (D-143)
+    const tell = (title: string, message: string) => (Platform.OS === 'web' ? setNote(message) : Alert.alert(title, message));
     const r = await sendPass();
     setSending(false);
     if (r.kind === 'sent' || r.kind === 'copied') {
       apply(r.state);
       if (r.kind === 'copied') setNote('Link copied. Paste it in a text to a friend');
     } else if (r.kind === 'no_passes') {
-      Alert.alert('All 5 Passes Are Out', 'A pass comes back when a friend opens it, or after 24 hours');
+      tell('All 5 Passes Are Out', 'A pass comes back when a friend opens it, or after 24 hours');
     } else if (r.kind === 'error') {
-      Alert.alert("Your Pass Didn't Send", r.message);
+      tell("Your Pass Didn't Send", r.message);
     }
   };
 
