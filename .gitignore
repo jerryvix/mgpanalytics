@@ -33,3 +33,5 @@ supabase/.temp/
 # Python bytecode
 __pycache__/
 *.pyc
+test-results/
+playwright-report/
