@@ -74,11 +74,13 @@ export function readPass(raw) {
     initials: (clip(r.initials, 2) ?? (firstName ? Array.from(firstName)[0] : null))?.toUpperCase() ?? null,
     avatarUrl: safeAvatarUrl(r.avatar_url),
     expiresAt: Number.isFinite(expires) ? expires : null,
+    // A share pass (D-136) lasts 48 hours and holds 5 people; a sent pass is 24 hours and one person
+    kind: r.kind === "share" ? "share" : "pass",
   };
 }
 
 /** The page when the lookup fails: the open pass without a name, so the link still works */
-export const UNKNOWN_PASS = Object.freeze({ status: "open", firstName: null, shortName: null, initials: null, avatarUrl: null, expiresAt: null });
+export const UNKNOWN_PASS = Object.freeze({ status: "open", firstName: null, shortName: null, initials: null, avatarUrl: null, expiresAt: null, kind: "pass" });
 const NOT_FOUND = Object.freeze({ ...UNKNOWN_PASS, status: "not_found" });
 
 /** Looks the pass up; null when the lookup fails or times out */
@@ -115,7 +117,7 @@ export function inviteMeta(code, pass) {
   const title = pass.firstName ? `${pass.firstName} got you a pass to MGP` : "You got a pass to MGP";
   return {
     title,
-    description: pass.status === "open" ? "Expires in 24 hours" : "MGP is invite only",
+    description: pass.status !== "open" ? "MGP is invite only" : pass.kind === "share" ? "Expires soon" : "Expires in 24 hours",
     image: `${PROJECT}/functions/v1/share-card?invite=${code ?? "none"}`,
     imageAlt: pass.firstName ? `${pass.shortName ?? pass.firstName} got you a pass to MGP` : "A pass to MGP",
     url: code ? `${SITE}/i/${code}` : `${SITE}/`,
@@ -123,11 +125,17 @@ export function inviteMeta(code, pass) {
 }
 
 /** Headline and sentence for a pass that no longer works */
-export function endedCopy(status, firstName) {
+export function endedCopy(status, firstName, kind = "pass") {
   const who = firstName ?? "a friend";
-  if (status === "expired") return { headline: "This pass expired", body: `Passes last 24 hours. Ask ${who} for a new one or get on the list` };
-  if (status === "used") return { headline: "This pass was used", body: `Each pass gets one person in. Ask ${who} for another or get on the list` };
-  return { headline: "Check your link", body: "Open the link your friend sent, or get on the list" };
+  const share = kind === "share";
+  if (status === "expired") return { headline: "This pass expired", body: `Passes last ${share ? "48" : "24"} hours. Ask ${who} for a new one or get on the list` };
+  if (status === "used") {
+    return share
+      ? { headline: "This pass is full", body: `Every spot on it was claimed. Ask ${who} for another or get on the list` }
+      : { headline: "This pass was used", body: `Each pass gets one person in. Ask ${who} for another or get on the list` };
+  }
+  // An unknown code: they already opened the link, so don't tell them to open it (QA, Dec 23)
+  return { headline: "We couldn't find this pass", body: "Ask your friend to send it again, or get on the list" };
 }
 
 /** The sender's photo, their initials, or the MGP mark when there's no name */
@@ -256,7 +264,7 @@ function openBody(code, pass, now, download = DOWNLOAD_URL) {
 }
 
 function endedBody(pass) {
-  const copy = endedCopy(pass.status, pass.firstName ? escapeHtml(pass.firstName) : null);
+  const copy = endedCopy(pass.status, pass.firstName ? escapeHtml(pass.firstName) : null, pass.kind);
   return `<main class="page ended">
 <div class="shade"></div>
 <div class="wrap">

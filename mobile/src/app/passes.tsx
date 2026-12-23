@@ -85,8 +85,9 @@ function PassesScreenBody() {
     else router.replace('/');
   };
 
-  const send = async () => {
-    if (!hasCard) {
+  /** cardJustSaved: the card was saved a moment ago, so `me` may not show it yet (QA, Dec 23) */
+  const send = async (cardJustSaved = false) => {
+    if (!hasCard && !cardJustSaved) {
       sendAfterCard.current = true;
       setCardOpen(true);
       return;
@@ -175,7 +176,7 @@ function PassesScreenBody() {
         {onboarding ? (
           <Eyebrow style={{ color: sent > 0 ? c.brand : c.text }}>{`${Math.min(sent, 5)} of 5 sent`}</Eyebrow>
         ) : null}
-        <GreenButton label={buttonLabel} onPress={send} busy={sending} disabled={left === 0} />
+        <GreenButton label={buttonLabel} onPress={() => send()} busy={sending} disabled={left === 0} />
         {onboarding ? <QuietButton label="Join the Waitlist" onPress={leave} /> : <View style={{ height: 8 }} />}
       </View>
 
@@ -184,7 +185,7 @@ function PassesScreenBody() {
           if (sendAfterCard.current) {
             sendAfterCard.current = false;
             // The sheet slides away first, then the share sheet opens
-            setTimeout(send, 450);
+            setTimeout(() => send(true), 450);
           }
         }} />
 

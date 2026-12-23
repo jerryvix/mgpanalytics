@@ -6,7 +6,7 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Linking, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, FlatList, Linking, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Display, Eyebrow, GreenButton, NightOnly, QuietButton } from '@/components/invite';
@@ -61,6 +61,8 @@ function PickFriendsBody() {
       if (!live) return;
       setAccess(a);
       if (a === 'all' || a === 'limited') load();
+    }, () => {
+      if (live) setAccess('ask');
     });
     return () => {
       live = false;
@@ -68,10 +70,23 @@ function PickFriendsBody() {
   }, [load]);
 
   const allow = async () => {
-    const a = await contactsAccess(true);
+    const a = await contactsAccess(true).catch((): Access => 'denied');
     setAccess(a);
     if (a === 'all' || a === 'limited') load();
   };
+
+  // Back from Settings with Contacts turned on: show the list without leaving the screen
+  useEffect(() => {
+    if (access !== 'denied') return;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') return;
+      contactsAccess().then((a) => {
+        setAccess(a);
+        if (a === 'all' || a === 'limited') load();
+      }, () => undefined);
+    });
+    return () => sub.remove();
+  }, [access, load]);
 
   const addMore = async () => {
     await addMoreFriends();
@@ -197,7 +212,7 @@ function PickFriendsBody() {
           ) : undefined}
           ListEmptyComponent={(
             <T size={15} style={{ color: c.textSecondary, textAlign: 'center', marginTop: 32, lineHeight: 21 }}>
-              {query ? 'No one by that name' : 'Everyone in your contacts is already on MGP or has a pass. Share another way to reach new friends'}
+              {query ? 'No one by that name' : access === 'limited' ? 'Tap Add More Friends to choose who MGP can see' : 'Everyone in your contacts is already on MGP or has a pass. Share another way to reach new friends'}
             </T>
           )}
           renderItem={({ item: f }) => {

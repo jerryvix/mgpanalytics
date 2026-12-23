@@ -8,7 +8,7 @@
  * the whole bar and the arrow points at where the tab sits (four equal slots).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router, type Href } from 'expo-router';
+import { router, usePathname, type Href } from 'expo-router';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 
@@ -98,10 +98,16 @@ export function TourProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({ maybeStart, start, register }), [maybeStart, start, register]);
 
+  // Only over the tab a step points at: if the door moves the person to the waitlist or You're In
+  // mid-tour (a slow connection opens the app early), the card waits instead of covering their
+  // buttons (QA, Dec 23)
+  const path = usePathname();
+  const onStep = step !== null && path === String(TOUR_STEPS[step].route);
+
   return (
     <TourContext value={value}>
       {children}
-      {step !== null ? (
+      {step !== null && onStep ? (
         <TourOverlay step={step} total={TOUR_STEPS.length} info={TOUR_STEPS[step]} getTarget={getTarget} onNext={next} onSkip={end} />
       ) : null}
     </TourContext>
