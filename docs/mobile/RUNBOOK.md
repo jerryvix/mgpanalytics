@@ -50,6 +50,8 @@ If a build fails: `eas build:view <id> --json` gives `logFiles`; download with `
 
 When to use: JavaScript-only fixes that don't change native code or the app's purpose. Anything touching native modules, permissions, or `app.json` native config needs a new store build. A new build changes the runtime fingerprint, so an update published from a different fingerprint does not reach the previous build.
 
+**Build 10 vs build 11 (Dec 23):** build 11 adds Contacts, Messages and hashing modules (D-141), so its fingerprint differs. Updates published from `main` after that change reach build 11 only. To update build 10 phones, publish from a tree on commit `6ab5299` (the last `main` commit with build 10's native code) plus the JS fix.
+
 Runtime policy is `fingerprint` (`mobile/app.json`, `runtimeVersion.policy`). `mobile/eas.json` does not set its own runtime, so this policy covers every profile. Store and TestFlight builds use the `production` channel (`build.production.channel` in `eas.json`). The release task names the store build on this policy as build 6. Git does not store the EAS build number or the fingerprint hash. Publish a production update from a tree whose native fingerprint matches that build, or the phone will not apply it.
 
 Checked 2026-11-25 against `mobile/app.json`, `mobile/eas.json`, `mobile/src/lib/app-updates.ts`, and `mobile/src/app/_layout.tsx` (`useAppUpdates()`).
