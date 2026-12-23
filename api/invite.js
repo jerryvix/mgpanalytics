@@ -238,7 +238,7 @@ function openBody(code, pass, now, download = DOWNLOAD_URL) {
   <div class="top"><div class="mark">MGP</div><div class="pill"><span>Invite Only</span></div></div>
   <div class="grow"></div>
   <h1>The numbers behind every game</h1>
-  <p class="sub">MGP is early access</p>
+  <p class="sub">MGP is Early Access</p>
   <div class="card">
     <div class="who">
       ${avatar(pass, false)}
