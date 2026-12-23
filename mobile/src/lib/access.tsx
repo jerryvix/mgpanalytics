@@ -12,6 +12,7 @@
  * - If the server can't be reached, the app opens rather than lock anyone out.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Clipboard from 'expo-clipboard';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
@@ -117,6 +118,31 @@ const boot: Promise<void> = AsyncStorage.multiGet([ADMITTED_KEY, PENDING_KEY]).t
   if (got[ADMITTED_KEY] === 'yes') deviceAdmitted = true;
   if (!pendingPass && got[PENDING_KEY]) pendingPass = got[PENDING_KEY];
 }).catch(() => undefined);
+
+const CLIPBOARD_KEY = 'mgp-clip-pass-v1';
+
+/**
+ * The first time the app opens (the 18+ tap), a pass link the person copied on the link page is
+ * taken from the clipboard (Accept Your Pass on an iPhone copies it before opening the download),
+ * so a new person never types a code. Once per install, only before this phone was let in, and
+ * only an MGP link: iOS asks the person to allow the paste.
+ */
+export async function claimPassFromClipboard(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    await boot;
+    if (pendingPass || deviceAdmitted) return;
+    if (await AsyncStorage.getItem(CLIPBOARD_KEY)) return;
+    await AsyncStorage.setItem(CLIPBOARD_KEY, 'tried');
+    if (!(await Clipboard.hasStringAsync())) return;
+    const text = (await Clipboard.getStringAsync()).trim();
+    if (text.length > 300 || !/mgp-analytics\.com\/|^mgp:\/\//i.test(text)) return;
+    const code = passCodeFrom(text);
+    if (code) savePendingPass(code);
+  } catch {
+    // No pass on the clipboard: the waitlist screen still takes a pasted link
+  }
+}
 
 function rememberAdmitted() {
   deviceAdmitted = true;

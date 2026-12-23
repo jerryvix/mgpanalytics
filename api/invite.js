@@ -7,8 +7,16 @@
 // app at /app/?pass=<code> (the app takes the pass there). A pass that expired, was used or can't be
 // found shows how to get in another way: Join the List.
 //
+// On an iPhone, once the download link exists (DOWNLOAD_URL in share.js: TestFlight, then the App
+// Store), Accept Your Pass copies the pass link and opens the download; the app finds the pass on the
+// clipboard the first time it opens (mobile/src/lib/access.tsx), so a new person never types a
+// code. "Already have MGP?" opens the app with the pass (mgp://pass/<code>). Until the download
+// exists, every phone takes the pass in the web app.
+//
 // Who sent it comes from public.get_pass (migration 20261223060000_invite_passes.sql), which anyone
 // with the link may call. If that lookup fails, the page still works: the open pass without a name.
+
+import { DOWNLOAD_URL } from "./share.js";
 
 const PROJECT = "https://vwezujtftfccamoduglp.supabase.co";
 const SITE = "https://www.mgp-analytics.com";
@@ -175,9 +183,11 @@ const STYLE = `
   .body { margin: 14px 0 0; max-width: 320px; font-size: 17px; line-height: 23px; color: #A1A1A6; }
   .ended .go { margin-top: 28px; }
   .foot { margin: 12px 0 0; text-align: center; font-size: 12px; color: #89898E; }
+  .foot a { color: #F5F5F7; text-decoration: underline; font-size: 14px; }
+  .foot[hidden] { display: none; }
 `;
 
-function openBody(code, pass, now) {
+function openBody(code, pass, now, download = DOWNLOAD_URL) {
   const name = pass.firstName ? `${escapeHtml(pass.firstName)} got you in` : "A friend got you in";
   const left = pass.expiresAt === null ? "PASSES LAST 24 HOURS" : `PASS EXPIRES IN ${formatCountdown(pass.expiresAt - now)}`;
   const accept = code ? `/app/?pass=${code}` : "/app/";
@@ -202,6 +212,23 @@ function openBody(code, pass, now) {
   tick();
 })();
 </script>`;
+  // iPhone with a download link: copy the pass, then go get the app (the app reads it on first open)
+  const iphone = download && code ? `
+<script>
+(function () {
+  if (!/iPhone|iPod/.test(navigator.userAgent)) return;
+  var go = document.getElementById("go"), have = document.getElementById("have");
+  var link = ${JSON.stringify(`${SITE}/i/${code}`)}, dl = ${JSON.stringify(download)};
+  go.setAttribute("href", dl);
+  have.hidden = false;
+  go.addEventListener("click", function (e) {
+    if (go.textContent !== "Accept Your Pass") return;
+    e.preventDefault();
+    var done = function () { location.href = dl; };
+    try { navigator.clipboard.writeText(link).then(done, done); } catch (err) { done(); }
+  });
+})();
+</script>` : "";
   return `<main class="page">
 <div class="shade"></div>
 <div class="wrap">
@@ -219,9 +246,10 @@ function openBody(code, pass, now) {
     </div>
     <a class="go" id="go" href="${escapeHtml(accept)}">Accept Your Pass</a>
   </div>
+  <p class="foot" id="have" hidden><a href="${escapeHtml(code ? `mgp://pass/${code}` : "mgp://")}">Already have MGP? Open It</a></p>
   <p class="foot">MGP does not take bets or hold your money</p>
 </div>
-</main>${script}`;
+</main>${script}${iphone}`;
 }
 
 function endedBody(pass) {
@@ -240,7 +268,7 @@ function endedBody(pass) {
 }
 
 /** The whole page for a pass: open, or expired, used or not found */
-export function invitePage({ code, pass, now = Date.now() }) {
+export function invitePage({ code, pass, now = Date.now(), download = DOWNLOAD_URL }) {
   const p = pass ?? UNKNOWN_PASS;
   const meta = inviteMeta(code, p);
   const t = escapeHtml(meta.title);
@@ -276,7 +304,7 @@ export function invitePage({ code, pass, now = Date.now() }) {
 <style>${STYLE}</style>
 </head>
 <body>
-${p.status === "open" ? openBody(code, p, now) : endedBody(p)}
+${p.status === "open" ? openBody(code, p, now, download) : endedBody(p)}
 </body>
 </html>`;
 }
