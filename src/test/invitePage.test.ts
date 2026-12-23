@@ -132,7 +132,7 @@ describe("the pass page", () => {
     expect(html).toContain("PASS EXPIRES IN 23:41:08");
     expect(html).toContain(`<a class="go" id="go" href="/app/?pass=${CODE}">Accept Your Pass</a>`);
     expect(html).toContain('<img src="https://lh3.googleusercontent.com/a/ACg8ocK=s96-c"');
-    expect(html).toContain(">INVITE ONLY<");
+    expect(html).toContain("<span>Invite Only</span><");
     expect(html).toContain("MGP does not take bets or hold your money");
     expect(html).toContain(`var end = ${Date.parse(RAW.expires_at)}`);
   });
