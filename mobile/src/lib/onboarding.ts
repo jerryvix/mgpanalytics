@@ -1,7 +1,7 @@
 /**
  * First run, in order (D-124, D-125, D-131): the 18+ welcome (welcome.ts), then the door (a
  * friend's pass or the waitlist, access.tsx), then on Today:
- * 1. You're In, right after a friend's pass let you in (it leads to the passes step)
+ * 1. You're In, the moment the door opens (5 friends opened their passes, or the waitlist), then the tour
  * 2. Your passes, once per phone for anyone in who hasn't seen them (existing users included)
  * 3. Get Started for guests (once per phone), except someone who just came in on a pass
  * 4. The tour
@@ -39,9 +39,8 @@ export async function nextFirstRunStep(
   then: () => void,
 ): Promise<void> {
   if (youreIn) {
-    passesSeen = true; // You're In leads straight to them
-    // Someone who came in on a pass just gave a name and a picture: no sign-in screen on top of
-    // that (Dec 23, fewer steps). Profile and the Analyst still offer sign-in.
+    // They signed in, picked a look and sent passes at the door (D-137): straight to the tour next
+    rememberPassesIntro();
     rememberGetStarted();
     router.push('/youre-in');
     return;

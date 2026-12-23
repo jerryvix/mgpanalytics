@@ -7,7 +7,7 @@
 //
 // Share links are invite links (migration 20261223070000_share_passes.sql): the app adds the
 // sharer's share pass, /g/<sport>/<id>?d=<date>&p=<code>. While that pass is open the page shows
-// the card, then who got you in, the countdown and Accept Your Pass (the game in the web app, with
+// the card, then who invited you, the countdown and Accept Your Pass (the game in the web app, with
 // the pass), and doesn't send phones away. A share pass lets up to 5 people in within 48 hours, so
 // one card sent to a group chat works for each of them. Once it's used up or expired, the page
 // works as it does without a pass.
@@ -27,6 +27,38 @@ const APP_STORE_ID = "6838568637";
  * then the page doesn't redirect, and its button opens the website, which works for anyone today.
  */
 export const DOWNLOAD_URL = process.env.MGP_DOWNLOAD_URL || "";
+
+export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+const STORE_CHECK_MS = 10 * 60 * 1000;
+let storeCheck = { at: 0, live: false };
+
+/**
+ * The download link for this request (D-138). MGP_DOWNLOAD_URL wins when it's set. Otherwise the
+ * App Store, as soon as Apple's public lookup lists MGP (checked at most every 10 minutes), so
+ * invites switch to the App Store by themselves on launch day with nothing to change. Until then,
+ * or if Apple doesn't answer within 1.5 seconds, "" (every phone uses the web app).
+ */
+export async function resolveDownload({ fetcher = fetch, now = Date.now() } = {}) {
+  if (DOWNLOAD_URL) return DOWNLOAD_URL;
+  if (now - storeCheck.at < STORE_CHECK_MS) return storeCheck.live ? APP_STORE_URL : "";
+  let live = storeCheck.live;
+  try {
+    const signal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(1500) : undefined;
+    const r = await fetcher(`https://itunes.apple.com/lookup?id=${APP_STORE_ID}&country=us`, { signal });
+    if (r.ok) live = Number((await r.json())?.resultCount) > 0;
+  } catch {
+    // keep the last answer; ask again next time
+    storeCheck = { at: now - STORE_CHECK_MS + 60 * 1000, live };
+    return live ? APP_STORE_URL : "";
+  }
+  storeCheck = { at: now, live };
+  return live ? APP_STORE_URL : "";
+}
+
+/** Tests only: forget the last App Store check */
+export function resetStoreCheck() {
+  storeCheck = { at: 0, live: false };
+}
 
 /** Returns { sport, id, date } for a valid request, or null. */
 export function parseShareParams(query) {
@@ -81,7 +113,7 @@ function inviteAvatar(pass) {
 
 /** The invite box under the card, the same look as the pass page's (api/invite.js) */
 function inviteBox(code, pass, params, now) {
-  const name = pass.firstName ? `${escapeHtml(pass.firstName)} got you in` : "A friend got you in";
+  const name = pass.firstName ? `${escapeHtml(pass.firstName)} invited you` : "A friend invited you";
   const left = pass.expiresAt === null ? "MGP IS INVITE ONLY" : `PASS EXPIRES IN ${formatCountdown(pass.expiresAt - now)}`;
   // The countdown ticks in the page; at zero the pass is done, so the button becomes Join the List
   const script = pass.expiresAt === null ? "" : `
@@ -231,5 +263,5 @@ export default async function handler(req, res) {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   // A pass changes (seats taken, expired), so a page with one is kept briefly; a failed lookup even less
   res.setHeader("Cache-Control", code ? `public, max-age=0, s-maxage=${pass ? 30 : 5}` : "public, s-maxage=300, stale-while-revalidate=600");
-  res.status(200).send(sharePage({ params, game, code, pass }));
+  res.status(200).send(sharePage({ params, game, code, pass, download: await resolveDownload() }));
 }

@@ -16,7 +16,7 @@
 // Who sent it comes from public.get_pass (migration 20261223060000_invite_passes.sql), which anyone
 // with the link may call. If that lookup fails, the page still works: the open pass without a name.
 
-import { DOWNLOAD_URL } from "./share.js";
+import { DOWNLOAD_URL, resolveDownload } from "./share.js";
 
 const PROJECT = "https://vwezujtftfccamoduglp.supabase.co";
 const SITE = "https://www.mgp-analytics.com";
@@ -188,7 +188,7 @@ const STYLE = `
 `;
 
 function openBody(code, pass, now, download = DOWNLOAD_URL) {
-  const name = pass.firstName ? `${escapeHtml(pass.firstName)} got you in` : "A friend got you in";
+  const name = pass.firstName ? `${escapeHtml(pass.firstName)} invited you` : "A friend invited you";
   const left = pass.expiresAt === null ? "PASSES LAST 24 HOURS" : `PASS EXPIRES IN ${formatCountdown(pass.expiresAt - now)}`;
   const accept = code ? `/app/?pass=${code}` : "/app/";
   // The countdown ticks in the page; at zero the pass is done, so the button becomes Join the List
@@ -321,5 +321,5 @@ export default async function handler(req, res) {
   // A pass changes (sent, used, expired), so the edge keeps the page briefly; a failed lookup even less
   res.setHeader("Cache-Control", `public, max-age=0, s-maxage=${found ? 30 : 5}`);
   res.setHeader("X-Robots-Tag", "noindex");
-  res.status(200).send(invitePage({ code, pass: found ?? UNKNOWN_PASS }));
+  res.status(200).send(invitePage({ code, pass: found ?? UNKNOWN_PASS, download: await resolveDownload() }));
 }
