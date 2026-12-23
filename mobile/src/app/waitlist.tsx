@@ -6,7 +6,7 @@
  *    everyone in 24 hours after they joined; this screen never says so (owner, Dec 23).
  */
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,6 +24,8 @@ const RECHECK_MS = 20_000;
 /** Once per app launch, someone who just signed in goes straight on to Pick Your Look and Send 5 */
 const door = { sentOn: false };
 const goSend = () => {
+  // Apple or Google sign-in and the effect below can both get here: one push only (QA, Dec 23)
+  if (door.sentOn) return;
   door.sentOn = true;
   router.push('/passes?from=door');
 };
@@ -41,11 +43,14 @@ function WaitlistScreenBody() {
   const { isGuest } = useAuth();
   const { me, inviter, refresh } = useAccess();
   const sent = Math.min(me?.sent ?? 0, 5);
+  const focused = useIsFocused();
 
-  // Signed in with email (or came back to the app) before sending anything: on to the next step
+  // Signed in with email (or came back to the app) before sending anything: on to the next step.
+  // Only once the sign-in sheet has closed: pushing over it made its own close pop the wrong
+  // screen and hid any sign-up error (QA, Dec 23)
   useEffect(() => {
-    if (!isGuest && me && !me.guest && me.sent === 0 && !door.sentOn) goSend();
-  }, [isGuest, me]);
+    if (focused && !isGuest && me && !me.guest && me.sent === 0 && !door.sentOn) goSend();
+  }, [focused, isGuest, me]);
 
   // The waitlist may open while this screen is up: let them in without a restart
   useEffect(() => {

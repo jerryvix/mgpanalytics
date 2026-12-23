@@ -72,11 +72,12 @@ export function passNames(name: string | null | undefined): { first: string; sho
   if (!words.length) return null;
   const first = words[0];
   const last = words.length > 1 ? words[words.length - 1] : '';
-  const lastInitial = last ? last[0].toUpperCase() : '';
+  // Array.from keeps an emoji whole instead of splitting it in half (QA, Dec 23)
+  const lastInitial = last ? Array.from(last)[0].toUpperCase() : '';
   return {
     first,
     short: lastInitial ? `${first} ${lastInitial}` : first,
-    initials: first[0].toUpperCase() + lastInitial,
+    initials: Array.from(first)[0].toUpperCase() + lastInitial,
   };
 }
 

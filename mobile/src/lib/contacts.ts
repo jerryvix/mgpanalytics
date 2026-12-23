@@ -120,6 +120,9 @@ export async function textPass(friend: Friend): Promise<SendResult> {
     return { kind: 'error', message: "Messages didn't open. Try again" };
   }
   if (result === 'cancelled') return { kind: 'canceled' };
-  const marked = await supabase.rpc('mark_pass_sent', { p_code: data.code, p_to_hash: friend.hash });
+  // Count it; one more try if the connection dropped, and say so if it still didn't count (QA, Dec 23)
+  let marked = await supabase.rpc('mark_pass_sent', { p_code: data.code, p_to_hash: friend.hash });
+  if (marked.error) marked = await supabase.rpc('mark_pass_sent', { p_code: data.code, p_to_hash: friend.hash });
+  if (marked.error) return { kind: 'error', message: "Your friend got the pass, but it didn't count yet. Check your connection, then send your next one" };
   return { kind: 'sent', state: marked.data };
 }

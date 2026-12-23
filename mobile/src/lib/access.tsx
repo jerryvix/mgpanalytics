@@ -183,6 +183,7 @@ export function AccessProvider({ children }: { children: ReactNode }) {
   const checking = useRef<Promise<void> | null>(null);
   const lastCheck = useRef(0);
 
+  const meRef = useRef<Me | null>(null);
   const setBoth = useCallback((s: Status) => {
     statusRef.current = s;
     setStatus(s);
@@ -201,8 +202,11 @@ export function AccessProvider({ children }: { children: ReactNode }) {
   const apply = useCallback((raw: unknown) => {
     const next = parseMe(raw);
     if (!next) return;
+    // You're In is for getting in, not for a member signing back in from the door (QA, Dec 23)
+    const wasWaiting = statusRef.current === 'waitlist' && !!meRef.current && !meRef.current.guest;
+    meRef.current = next;
     setMe(next);
-    if (next.admitted && statusRef.current === 'waitlist') setJustIn(true);
+    if (next.admitted && wasWaiting) setJustIn(true);
     if (next.admitted) rememberAdmitted();
     setBoth(next.admitted ? 'in' : 'waitlist');
   }, [setBoth]);
@@ -252,7 +256,9 @@ export function AccessProvider({ children }: { children: ReactNode }) {
       if (!pendingPass) return;
       const { data } = await supabase.rpc('get_pass', { p_code: pendingPass });
       const who = inviterFrom(data);
-      if (who?.first_name) setPassInviter(who);
+      // Only a pass that can still be used says "Jerry Invited You" (QA, Dec 23)
+      const open = (data as { status?: string } | null)?.status === 'open';
+      if (open && who?.first_name) setPassInviter(who);
     };
     look().catch(() => undefined);
     const onPass = () => {

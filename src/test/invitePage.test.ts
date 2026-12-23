@@ -87,7 +87,7 @@ describe("pass codes and avatars", () => {
   it("reads get_pass defensively", () => {
     expect(readPass(RAW)).toEqual({
       status: "open", firstName: "Jerry", shortName: "Jerry V", initials: "JV",
-      avatarUrl: RAW.avatar_url, expiresAt: Date.parse(RAW.expires_at),
+      avatarUrl: RAW.avatar_url, expiresAt: Date.parse(RAW.expires_at), kind: "pass",
     });
     expect(readPass({ ...RAW, avatar_url: "https://evil.example.com/x.png" })?.avatarUrl).toBeNull();
     expect(readPass({ status: "not_found" })).toEqual({ ...UNKNOWN_PASS, status: "not_found" });
@@ -167,7 +167,7 @@ describe("the pass page", () => {
     const cases = [
       ["expired", "This pass expired", "Passes last 24 hours. Ask Jerry for a new one or get on the list"],
       ["used", "This pass was used", "Each pass gets one person in. Ask Jerry for another or get on the list"],
-      ["not_found", "Check your link", "Open the link your friend sent, or get on the list"],
+      ["not_found", "We couldn't find this pass", "Ask your friend to send it again, or get on the list"],
     ] as const;
     for (const [status, headline, body] of cases) {
       const raw = status === "not_found" ? { status } : { ...RAW, status };
@@ -181,6 +181,8 @@ describe("the pass page", () => {
     }
     expect(endedCopy("expired", null).body).toBe("Passes last 24 hours. Ask a friend for a new one or get on the list");
     expect(endedCopy("used", null).body).toBe("Each pass gets one person in. Ask a friend for another or get on the list");
+    expect(endedCopy("used", "Jerry", "share")).toEqual({ headline: "This pass is full", body: "Every spot on it was claimed. Ask Jerry for another or get on the list" });
+    expect(endedCopy("expired", null, "share").body).toBe("Passes last 48 hours. Ask a friend for a new one or get on the list");
   });
 
   it("escapes names", () => {
@@ -236,7 +238,7 @@ describe("the /i/<code> handler", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { body } = await call("../../etc");
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(body).toContain("<h1>Check your link</h1>");
+    expect(body).toContain("<h1>We couldn't find this pass</h1>");
     expect(body).toContain("share-card?invite=none");
   });
 

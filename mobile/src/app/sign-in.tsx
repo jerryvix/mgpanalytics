@@ -55,6 +55,15 @@ export default function SignInScreen() {
     return () => sub.remove();
   }, []);
 
+  /** The email a guest's sign-up already added, while its password still needs setting */
+  const emailAdded = useRef<string | null>(null);
+
+  /** Back to where they came from; on the web after a reload there's no history (QA, Dec 23) */
+  const close = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+
   /** Runs one auth call at a time with the spinner on. */
   const run = async (step: () => Promise<void>) => {
     if (working.current) return;
@@ -81,10 +90,21 @@ export default function SignInScreen() {
         setResendable(notConfirmed(error));
         return;
       }
-      router.back();
+      close();
       return;
     }
     const meta = { signup_source: 'app' };
+    // The email already went on this account but the password was turned down (say, a leaked
+    // one): just set the new password, rather than sign up again and hear "already have an
+    // account" (QA, Dec 23)
+    if (emailAdded.current && emailAdded.current === addr) {
+      const again = await supabase.auth.updateUser({ password });
+      if (again.error) return setMessage(friendly(again.error));
+      emailAdded.current = null;
+      await supabase.auth.refreshSession().catch(() => undefined);
+      close();
+      return;
+    }
     const { data: current } = await supabase.auth.getSession();
     if (current.session?.user.is_anonymous) {
       // A guest: add the email and password to this same user instead of making a second one
@@ -92,11 +112,13 @@ export default function SignInScreen() {
       // won't set a password on a guest that doesn't have an email yet
       const step1 = await supabase.auth.updateUser({ email: addr, data: meta });
       if (step1.error) return setMessage(friendly(step1.error));
+      emailAdded.current = addr;
       const step2 = await supabase.auth.updateUser({ password });
       if (step2.error) return setMessage(friendly(step2.error));
+      emailAdded.current = null;
       // A fresh token, so the server sees an account and not a guest
       await supabase.auth.refreshSession().catch(() => undefined);
-      router.back();
+      close();
       return;
     }
     const { data, error } = await supabase.auth.signUp({ email: addr, password, options: { data: meta } });
@@ -117,7 +139,7 @@ export default function SignInScreen() {
         return;
       }
     }
-    router.back();
+    close();
   });
 
   const forgot = () => {
@@ -146,19 +168,19 @@ export default function SignInScreen() {
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView ref={scroll} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
         contentContainerStyle={{ padding: 20, gap: 14 }}>
-        <Pressable accessibilityLabel="Close" onPress={() => router.back()} style={{ alignSelf: 'flex-end', width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityLabel="Close" onPress={close} style={{ alignSelf: 'flex-end', width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="xmark" size={15} />
         </Pressable>
         <T size={30} weight="semibold" style={{ letterSpacing: -0.6 }}>{mode === 'in' ? 'Sign In' : 'Create Account'}</T>
         <T size={16} style={{ lineHeight: 22 }}>Use the same account as mgp-analytics.com</T>
-        <SocialButtons onDone={() => router.back()} />
+        <SocialButtons onDone={close} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 4 }}>
           <View style={{ flex: 1, height: 1, backgroundColor: c.border }} />
           <Mono>Or with Email</Mono>
           <View style={{ flex: 1, height: 1, backgroundColor: c.border }} />
         </View>
-        <TextInput value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={c.textTertiary} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" style={input} />
-        <TextInput value={password} onChangeText={setPassword} placeholder="Password" placeholderTextColor={c.textTertiary} secureTextEntry autoComplete={mode === 'in' ? 'current-password' : 'new-password'} textContentType={mode === 'in' ? 'password' : 'newPassword'} style={input} onSubmitEditing={() => canSubmit && submit()} />
+        <TextInput value={email} onChangeText={(t) => { setEmail(t); setMessage(null); }} placeholder="Email" placeholderTextColor={c.textTertiary} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" style={input} />
+        <TextInput value={password} onChangeText={(t) => { setPassword(t); setMessage(null); }} placeholder="Password" placeholderTextColor={c.textTertiary} secureTextEntry autoComplete={mode === 'in' ? 'current-password' : 'new-password'} textContentType={mode === 'in' ? 'password' : 'newPassword'} style={input} onSubmitEditing={() => canSubmit && submit()} />
         {message ? <T size={15} style={{ lineHeight: 21 }}>{message}</T> : null}
         {resendable ? (
           <Pressable onPress={resend} disabled={busy} accessibilityRole="button"
