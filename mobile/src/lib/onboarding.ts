@@ -3,7 +3,7 @@
  * friend's pass or the waitlist, access.tsx), then on Today:
  * 1. You're In, right after a friend's pass let you in (it leads to the passes step)
  * 2. Your passes, once per phone for anyone in who hasn't seen them (existing users included)
- * 3. Get Started for guests (once per phone)
+ * 3. Get Started for guests (once per phone), except someone who just came in on a pass
  * 4. The tour
  * Today calls `nextFirstRunStep` each time it comes into view.
  */
@@ -40,6 +40,9 @@ export async function nextFirstRunStep(
 ): Promise<void> {
   if (youreIn) {
     passesSeen = true; // You're In leads straight to them
+    // Someone who came in on a pass just gave a name and a picture: no sign-in screen on top of
+    // that (Dec 23, fewer steps). Profile and the Analyst still offer sign-in.
+    rememberGetStarted();
     router.push('/youre-in');
     return;
   }

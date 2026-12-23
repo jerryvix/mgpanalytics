@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, T } from '@/components/night';
 import { GAMBLER_LABEL, GAMBLER_TEL } from '@/constants/links';
 import { useTheme } from '@/hooks/use-theme';
+import { claimPassFromClipboard } from '@/lib/access';
 import { useWelcome } from '@/lib/welcome';
 
 export default function WelcomeScreen() {
@@ -25,7 +26,7 @@ export default function WelcomeScreen() {
         <T size={17} style={{ lineHeight: 24 }}>Ask the Analyst anything about tonight&apos;s games</T>
       </View>
       <View style={{ paddingHorizontal: 24, paddingBottom: 16, gap: 14 }}>
-        <Pressable onPress={accept} accessibilityRole="button" accessibilityHint="Confirms you are 18 or older and opens the app"
+        <Pressable onPress={() => { accept(); claimPassFromClipboard(); }} accessibilityRole="button" accessibilityHint="Confirms you are 18 or older and opens the app"
           style={{ height: 52, borderRadius: 999, backgroundColor: c.brand, alignItems: 'center', justifyContent: 'center' }}>
           <T size={17} weight="bold" style={{ color: c.onBrand }}>I&apos;m 18 or Older</T>
         </Pressable>

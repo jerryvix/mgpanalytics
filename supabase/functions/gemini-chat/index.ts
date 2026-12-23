@@ -27,6 +27,9 @@ import { isCalledOffStatus } from "../_shared/game-status.ts";
 import { validateChatRequest } from "./validate.ts";
 // Guests (anonymous installs) can't ask the Analyst
 import { bearerToken, isGuest } from "../_shared/guest.ts";
+// Speed (Dec 23): where the time goes, and answers that stream in as they're written
+import { Timings } from "./timing.ts";
+import { type Block, readReply, ReplyAssembler, SseParser, sseLine } from "./stream.ts";
 
 // Daily cap per person (audit S2), counted per US Eastern day in analyst_usage
 // (migration 20261124070000_analyst_usage.sql). Set ANALYST_DAILY_LIMIT to change it.
@@ -331,6 +334,21 @@ IMAGES (BET SLIPS, ODDS BOARDS, SCREENSHOTS)
     example a HEIC photo): pass its request on to the user in one line.
 
 ═══════════════════════════════════════════════════════════
+SPEED: SOMEONE IS WAITING ON THEIR PHONE
+═══════════════════════════════════════════════════════════
+
+Your answer appears on their screen as you write it, so the first words count.
+  • When [MGP DATA] answers the question, write the answer line and its
+    bullets first, before any web search. Search after that only for a Worth
+    Knowing angle or a game a FRESHNESS line lists.
+  • Search only for what [MGP DATA] doesn't cover. Never search to re-check a
+    number MGP already gave you.
+  • Make each search count: one broad, well-aimed query ("Bills Chiefs injury
+    report Dec 23") beats several narrow ones. Most answers need no search or
+    one; three is the most you get.
+  • Don't announce a search ("Let me look that up"); just answer.
+
+═══════════════════════════════════════════════════════════
 CRITICAL RULES: ZERO HALLUCINATION
 ═══════════════════════════════════════════════════════════
 
@@ -430,7 +448,7 @@ QUESTION TYPE: FACTUAL (Open, General Knowledge Allowed)
 ═══════════════════════════════════════════════════════════
 
 This question is about factual sports information (stats, history, biographical info).
-- You MUST use the web search tool to answer this question. Search for current, real-time information.
+- Use the web search tool for whatever [MGP DATA] doesn't answer. Search for current, real-time information.
 - [MGP DATA] may contain supplementary context (odds, upcoming games). Use it alongside search results.
 - NEVER say "I don't have", "I'm unable to find", or "that data isn't available". Search for it instead.
 - NEVER fabricate odds, lines, or market data even in factual mode.
@@ -1622,6 +1640,7 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  const timings = new Timings();
   try {
     // Authenticate
     const authHeader = req.headers.get("Authorization");
@@ -1649,6 +1668,7 @@ serve(async (req) => {
     });
 
     const { data: { user }, error: authError } = await supabase.auth.getUser();
+    timings.mark("auth");
     if (authError || !user) {
       return new Response(
         JSON.stringify({ error: "Unauthorized" }),
@@ -1696,15 +1716,25 @@ serve(async (req) => {
       );
     }
     const { activeSports: clientActiveSports, webSearchEnabled = false } = checked.value;
+    // The app asks for the answer to stream in as it's written (Dec 23); older apps get one reply
+    const wantStream = (body as { stream?: unknown }).stream === true;
     const messages: ChatMessage[] = checked.value.messages;
 
     // Daily cap: one count per accepted question, per US Eastern day, with the service
     // role (analyst_usage has no user policies). If the count can't be read, the
     // question goes through and the error is logged; the burst limit above still holds.
+    // Speed (Dec 23): the counts and MGP's data load at the same time; a refused question
+    // still gets no model call.
     const limit = dailyLimit();
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (serviceKey) {
-      const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const admin = serviceKey
+      ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
+      : null;
+    const checkLimits = async (): Promise<Response | null> => {
+      if (!admin) {
+        console.error("[gemini-chat] SUPABASE_SERVICE_ROLE_KEY missing: daily limit not counted");
+        return null;
+      }
       // Spend backstop (D-109): everyone's questions today, checked first so a paused day
       // doesn't use up anyone's own 50
       const globalLimit = globalDailyLimit();
@@ -1728,9 +1758,9 @@ serve(async (req) => {
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-    } else {
-      console.error("[gemini-chat] SUPABASE_SERVICE_ROLE_KEY missing: daily limit not counted");
-    }
+      return null;
+    };
+    const limitsDone = checkLimits().finally(() => timings.mark("limits"));
 
     // League, intent and question type read the text alone; images ride along (images.ts).
     // The last message is the user's question (validate.ts).
@@ -1744,79 +1774,94 @@ serve(async (req) => {
     // NCAAB by explicit words, then the sport with a game for those teams,
     // then the calendar ("Arizona Washington State odds" in September is
     // football). Pro teams keep the keyword answer.
-    const league = await resolveLeague(supabase, lastUserMessage, new Date());
     const intent = detectIntent(lastUserMessage);
     const questionType = classifyQuestionType(lastUserMessage);
+    const loadData = async () => {
+      const league = await resolveLeague(supabase, lastUserMessage, new Date());
 
-    // Determine which sports to query when no keyword match
-    const sportsToQuery = league
-      ? [league]
-      : (clientActiveSports?.length ? clientActiveSports : getInSeasonSports());
+      // Determine which sports to query when no keyword match
+      const sportsToQuery = league
+        ? [league]
+        : (clientActiveSports?.length ? clientActiveSports : getInSeasonSports());
 
-    console.log(`[gemini-chat] Detected league: ${league || "AUTO"}, sportsToQuery: [${sportsToQuery.join(", ")}], intent: ${intent}, questionType: ${questionType}`);
+      console.log(`[gemini-chat] Detected league: ${league || "AUTO"}, sportsToQuery: [${sportsToQuery.join(", ")}], intent: ${intent}, questionType: ${questionType}`);
 
-    // Fetch relevant data from our database
-    let dataPrompt: string;
-    let sources: SourceRef[];
+      // Force the grounded single-sport path when a stat-leader or hit-streak
+      // question is detected even without an explicit league keyword. Otherwise
+      // the multi-sport path (no DB grounding) would answer leaderboards from web
+      // search and could contradict the dashboard.
+      const inferredLeader = detectStatLeader(lastUserMessage, league || "");
+      const isHitStreakQ = /hit(ting)?[ -]?streaks?|hot(test)?\s+(hitter|bat)|longest\s+(active\s+)?streak/i.test(lastUserMessage);
+      // Pitching is baseball-only, and "Giants"/"Cardinals"/"Tigers" otherwise
+      // resolve to football, so a pitcher question always grounds in MLB.
+      const isPitcherQ = PITCH_QUESTION.test(lastUserMessage);
+      const groundingLeague = (isPitcherQ ? "MLB" : "") || league || inferredLeader?.sport || (isHitStreakQ ? "MLB" : "");
 
-    // Force the grounded single-sport path when a stat-leader or hit-streak
-    // question is detected even without an explicit league keyword. Otherwise
-    // the multi-sport path (no DB grounding) would answer leaderboards from web
-    // search and could contradict the dashboard.
-    const inferredLeader = detectStatLeader(lastUserMessage, league || "");
-    const isHitStreakQ = /hit(ting)?[ -]?streaks?|hot(test)?\s+(hitter|bat)|longest\s+(active\s+)?streak/i.test(lastUserMessage);
-    // Pitching is baseball-only, and "Giants"/"Cardinals"/"Tigers" otherwise
-    // resolve to football, so a pitcher question always grounds in MLB.
-    const isPitcherQ = PITCH_QUESTION.test(lastUserMessage);
-    const groundingLeague = (isPitcherQ ? "MLB" : "") || league || inferredLeader?.sport || (isHitStreakQ ? "MLB" : "");
+      // Every block loads at once (Dec 23) and joins in the same order as before
+      const main = (async (): Promise<{ dataPrompt: string; sources: SourceRef[] }> => {
+        if (groundingLeague) {
+          // Single-sport path: includes stat-leader + hit-streak DB grounding
+          const result = await fetchRelevantData(supabase, groundingLeague, intent, lastUserMessage, questionType);
+          return { dataPrompt: formatDataForPrompt(result.data, result.sources, intent, groundingLeague), sources: result.sources };
+        }
+        // Multi-sport path: query all active/in-season sports
+        const result = await fetchMultiSportData(supabase, sportsToQuery, intent);
+        return { dataPrompt: result.formattedPrompt, sources: result.sources };
+      })();
 
-    if (groundingLeague) {
-      // Single-sport path: includes stat-leader + hit-streak DB grounding
-      const result = await fetchRelevantData(supabase, groundingLeague, intent, lastUserMessage, questionType);
-      dataPrompt = formatDataForPrompt(result.data, result.sources, intent, groundingLeague);
-      sources = result.sources;
-    } else {
-      // Multi-sport path: query all active/in-season sports
-      const result = await fetchMultiSportData(supabase, sportsToQuery, intent);
-      dataPrompt = result.formattedPrompt;
-      sources = result.sources;
-    }
+      // D-127: the season ATS and over/under records of the teams asked about, from MGP's own games
+      // and closing lines (AUTHORITATIVE), so a record never comes from web pages with different windows
+      const records = teamRecordsBlock(supabase, lastUserMessage, groundingLeague || league);
+      // D-129: a show's picks from Capper Picks when the question names the show or one of its hosts
+      const cappers = capperPicksBlock(supabase, lastUserMessage, groundingLeague || league);
 
-    // D-127: the season ATS and over/under records of the teams asked about, from MGP's own games
-    // and closing lines (AUTHORITATIVE), so a record never comes from web pages with different windows
-    dataPrompt += await teamRecordsBlock(supabase, lastUserMessage, groundingLeague || league);
-    // D-129: a show's picks from Capper Picks when the question names the show or one of its hosts
-    dataPrompt += await capperPicksBlock(supabase, lastUserMessage, groundingLeague || league);
-
-    // DraftKings' public split and line for the NCAAF/NFL game(s) asked about:
-    // both sides' % of bets and money, the markers, the split's page time and
-    // the app's line with Open → Now, by the Market Pulse rules the app renders
-    // (_shared/pulse-chat.ts marketPulseBlock). A game DraftKings posted no
-    // split for gets its line and a plain "no split".
-    let pulsePrompt = "";
-    try {
-      pulsePrompt = await marketPulseBlock(supabase, lastUserMessage, intent, league, new Date());
-    } catch (e) {
-      console.error("Error building the DraftKings market pulse:", e);
-    }
-    if (pulsePrompt) dataPrompt += `\n\n${pulsePrompt}\n`;
-    // Recent form ("last 5 games", "this season", "lately"): the named
-    // player's MGP game logs, or the named team's finals, then every game that
-    // kicked off after the newest one MGP has, by date, so a game that ended
-    // after the last sync is searched and counted (recent-form.ts).
-    try {
-      const formLeague = groundingLeague || league || null;
-      const { team1, team2 } = formLeague ? extractTeamNames(lastUserMessage, formLeague) : { team1: null, team2: null };
-      const formPrompt = await recentFormBlock(supabase, {
-        message: lastUserMessage,
-        league: formLeague,
-        teams: [team1, team2].filter((t): t is string => !!t),
-        now: new Date(),
+      // DraftKings' public split and line for the NCAAF/NFL game(s) asked about:
+      // both sides' % of bets and money, the markers, the split's page time and
+      // the app's line with Open → Now, by the Market Pulse rules the app renders
+      // (_shared/pulse-chat.ts marketPulseBlock). A game DraftKings posted no
+      // split for gets its line and a plain "no split".
+      const pulse = marketPulseBlock(supabase, lastUserMessage, intent, league, new Date()).catch((e) => {
+        console.error("Error building the DraftKings market pulse:", e);
+        return "";
       });
-      if (formPrompt) dataPrompt += `\n\n${formPrompt}\n`;
-    } catch (e) {
-      console.error("Error building recent form:", e);
+      // Recent form ("last 5 games", "this season", "lately"): the named
+      // player's MGP game logs, or the named team's finals, then every game that
+      // kicked off after the newest one MGP has, by date, so a game that ended
+      // after the last sync is searched and counted (recent-form.ts).
+      const form = (async () => {
+        try {
+          const formLeague = groundingLeague || league || null;
+          const { team1, team2 } = formLeague ? extractTeamNames(lastUserMessage, formLeague) : { team1: null, team2: null };
+          return await recentFormBlock(supabase, {
+            message: lastUserMessage,
+            league: formLeague,
+            teams: [team1, team2].filter((t): t is string => !!t),
+            now: new Date(),
+          });
+        } catch (e) {
+          console.error("Error building recent form:", e);
+          return "";
+        }
+      })();
+
+      const [mainData, recordsText, cappersText, pulseText, formText] = await Promise.all([main, records, cappers, pulse, form]);
+      let dataPrompt = mainData.dataPrompt;
+      dataPrompt += recordsText;
+      dataPrompt += cappersText;
+      if (pulseText) dataPrompt += `\n\n${pulseText}\n`;
+      if (formText) dataPrompt += `\n\n${formText}\n`;
+      return { league, sportsToQuery, dataPrompt, sources: mainData.sources, pulsePrompt: pulseText };
+    };
+    const dataDone = loadData();
+    // A refused question waits for nothing else (its data load finishes on its own)
+    const refused = await limitsDone;
+    if (refused) {
+      dataDone.catch(() => undefined);
+      return refused;
     }
+    const { league, sportsToQuery, dataPrompt, sources, pulsePrompt } = await dataDone;
+    void sources;
+    timings.mark("data");
 
     // A public/sharp/splits question with that block is a market question:
     // answer from DraftKings' stored numbers, not a web search
@@ -1831,9 +1876,9 @@ serve(async (req) => {
       hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York'
     });
 
-    // Build complete system prompt with data + question-type rules
-    const fullSystemInstruction = `${SYSTEM_INSTRUCTION_BASE}
-${QUESTION_TYPE_RULES[answerType]}
+    // Build complete system prompt with data + question-type rules. The fixed rules go first
+    // as their own block so the model reuses them from its cache (Dec 23)
+    const contextInstruction = `${QUESTION_TYPE_RULES[answerType]}
 
 ═══════════════════════════════════════════════════════════
 CURRENT CONTEXT
@@ -1860,6 +1905,11 @@ ${(() => {
 ${dataPrompt}
 
 REMEMBER: Answer what was asked first, in 1-2 sentences, from whatever data IS available. If the exact answer is missing but related data exists, share that and note the gap. Then up to 3 bullets, **Worth Knowing** with up to two verified angles, one follow-up question, and footnotes for any web numbers.`;
+    const fullSystemInstruction = `${SYSTEM_INSTRUCTION_BASE}\n${contextInstruction}`;
+    const systemBlocks = [
+      { type: "text", text: SYSTEM_INSTRUCTION_BASE, cache_control: { type: "ephemeral" } },
+      { type: "text", text: contextInstruction },
+    ];
 
     // Conversation for Claude: `messages` is already the latest 20 within 30,000
     // characters (validate.ts). Text-only messages map exactly as before
@@ -1871,19 +1921,25 @@ REMEMBER: Answer what was asked first, in 1-2 sentences, from whatever data IS a
     // available; the prompt has it use MGP's data first and search only for what MGP
     // doesn't have. (webSearchEnabled is kept for older web clients and has no effect.)
     void webSearchEnabled;
-    const useSearch = true;
-    const requestBody = (msgs: unknown[]) => JSON.stringify({
+    // Effort sets depth; ANALYST_EFFORT (low, medium, high) changes it without a deploy (Dec 23)
+    const effortEnv = (Deno.env.get("ANALYST_EFFORT") ?? "").toLowerCase();
+    const effort = ["low", "medium", "high"].includes(effortEnv) ? effortEnv : "medium";
+    // At most 3 searches an answer (was 5, Dec 23): each one adds seconds while someone waits
+    const searchCap = Number.parseInt(Deno.env.get("ANALYST_MAX_SEARCHES") ?? "", 10);
+    const maxSearches = Number.isFinite(searchCap) && searchCap > 0 ? Math.min(searchCap, 5) : 3;
+    const requestBody = (msgs: unknown[], stream = false) => JSON.stringify({
       model: "claude-sonnet-5-5",
       max_tokens: 8192,
       // Sonnet 5.5 rejects temperature; effort sets depth (medium keeps chat quick).
-      output_config: { effort: "medium" },
-      system: fullSystemInstruction,
+      output_config: { effort },
+      system: systemBlocks,
       messages: msgs,
-      tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 5 }],
+      tools: [{ type: "web_search_20260209", name: "web_search", max_uses: maxSearches }],
       // If a safety classifier declines, the API re-runs on its fallback model in the same call.
       fallbacks: "default",
+      ...(stream ? { stream: true } : {}),
     });
-    const callClaude = (msgs: unknown[]) => fetch("https://api.anthropic.com/v1/messages", {
+    const callClaude = (msgs: unknown[], stream = false) => fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -1891,11 +1947,123 @@ REMEMBER: Answer what was asked first, in 1-2 sentences, from whatever data IS a
         "anthropic-version": "2023-06-01",
         "anthropic-beta": "server-side-fallback-2026-07-01",
       },
-      body: requestBody(msgs),
+      body: requestBody(msgs, stream),
     });
+
+    // One row per answer in api_request_log with where the time went (timing.ts)
+    const saveTimings = (extra: Record<string, unknown>) => {
+      const marks = { ...timings.marks, ...extra, effort, system_chars: fullSystemInstruction.length };
+      console.log("[gemini-chat] timings", JSON.stringify(marks));
+      if (!admin) return Promise.resolve();
+      return admin.from("api_request_log").insert({
+        user_id: user.id, provider: "analyst-timing", endpoint: "gemini-chat", status_code: 200,
+        duration_ms: timings.marks.total ?? null, error_message: JSON.stringify(marks).slice(0, 1000),
+      }).then(() => undefined, () => undefined);
+    };
+
+    // The finished answer, the same for a streamed or a plain reply
+    const finish = (content: Block[], stopReason: string | null) => {
+      const { text, sources: responseSources, searches } = readReply(content);
+      let responseText = text || "I couldn't generate a response. Please try again.";
+      // Labels in Title Case and no period ending a line (owner, Nov 26), whatever the model wrote
+      responseText = tidyAnswer(responseText);
+      // Detect truncated responses
+      if (stopReason === "max_tokens") {
+        console.warn("[gemini-chat] Response truncated due to max_tokens");
+        responseText += "\n\n*Response was trimmed for length. Try asking a more specific question.*";
+      }
+      if (stopReason === "refusal") console.warn("[gemini-chat] Refused");
+      console.log(`[gemini-chat] Web search enabled, queries: ${searches}, sources: ${responseSources.length}`);
+      return { content: responseText, sources: responseSources, searches };
+    };
+
+    if (wantStream) {
+      // Streamed answer (Dec 23): the app shows the text as it's written. Events: delta (more
+      // answer text), status (searching), done (the finished answer and its sources), error.
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          const send = (event: "delta" | "status" | "done" | "error", data: unknown) => {
+            try {
+              controller.enqueue(encoder.encode(sseLine(event, data)));
+            } catch {
+              // The app went away; the answer still finishes and is timed
+            }
+          };
+          let modelCalls = 0;
+          let usage: Record<string, unknown> = {};
+          try {
+            const all: Block[] = [];
+            let turn: unknown[] = anthropicMessages;
+            let stopReason: string | null = null;
+            // A long web search can pause the turn; send it back to let Claude finish (at most twice)
+            for (let i = 0; i < 3; i++) {
+              const res = await callClaude(turn, true);
+              modelCalls++;
+              if (!res.ok || !res.body) {
+                const errorText = await res.text().catch(() => "");
+                console.error("Anthropic API error:", res.status, errorText);
+                send("error", { status: res.status === 429 ? 429 : 500, error: res.status === 429 ? "Rate limit exceeded. Please try again in a moment." : "Failed to get AI response" });
+                controller.close();
+                return;
+              }
+              const parser = new SseParser();
+              const assembler = new ReplyAssembler();
+              const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+              let searching = false;
+              while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                for (const ev of parser.push(value)) {
+                  let json: Record<string, unknown>;
+                  try {
+                    json = JSON.parse(ev.data);
+                  } catch {
+                    continue;
+                  }
+                  const added = assembler.apply(json);
+                  if (added) {
+                    timings.mark("first");
+                    send("delta", { t: added });
+                  } else if (json.type === "content_block_start" && (json.content_block as Block)?.type === "server_tool_use" && !searching) {
+                    searching = true;
+                    send("status", { s: "searching" });
+                  }
+                }
+              }
+              if (assembler.error) throw new Error(assembler.error);
+              const reply = assembler.reply();
+              all.push(...reply.content);
+              usage = reply.usage;
+              stopReason = reply.stop_reason;
+              if (stopReason !== "pause_turn") break;
+              turn = [...anthropicMessages, { role: "assistant", content: all }];
+            }
+            timings.mark("model");
+            const done = finish(all, stopReason);
+            timings.mark("total");
+            send("done", { content: done.content, sources: done.sources, questionType: answerType, routerMode: "EDGE_PRIMARY" });
+            controller.close();
+            await saveTimings({ searches: done.searches, model_calls: modelCalls, stream: true, input_tokens: usage.input_tokens ?? null, output_tokens: usage.output_tokens ?? null, cache_read: usage.cache_read_input_tokens ?? null });
+          } catch (e) {
+            console.error("[gemini-chat] Stream error:", e instanceof Error ? e.message : e);
+            send("error", { status: 500, error: "An error occurred while processing your request. Please try again." });
+            try {
+              controller.close();
+            } catch {
+              // already closed
+            }
+          }
+        },
+      });
+      return new Response(stream, {
+        headers: { ...corsHeaders, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" },
+      });
+    }
 
     let turnMessages: unknown[] = anthropicMessages;
     let response = await callClaude(turnMessages);
+    let modelCalls = 1;
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -1921,6 +2089,7 @@ REMEMBER: Answer what was asked first, in 1-2 sentences, from whatever data IS a
       pausedContent.push(...(data.content ?? []));
       turnMessages = [...anthropicMessages, { role: "assistant", content: pausedContent }];
       response = await callClaude(turnMessages);
+      modelCalls++;
       if (!response.ok) break;
       data = await response.json();
     }
@@ -1928,45 +2097,12 @@ REMEMBER: Answer what was asked first, in 1-2 sentences, from whatever data IS a
     if (data.stop_reason === "refusal") {
       console.warn("[gemini-chat] Refused", data.stop_details?.category ?? "");
     }
-    const contentBlocks: Array<{ type: string; text?: string; name?: string; citations?: Array<{ type: string; url?: string; title?: string }> }> = data.content || [];
-
-    const textBlocks = contentBlocks.filter((block) => block.type === "text");
-    let responseText =
-      textBlocks.map((b) => b.text ?? "").join("") ||
-      "I couldn't generate a response. Please try again.";
-
-    // Labels in Title Case and no period ending a line (owner, Nov 26), whatever the model wrote
-    responseText = tidyAnswer(responseText);
-
-    // Detect truncated responses
-    if (data.stop_reason === "max_tokens") {
-      console.warn("[gemini-chat] Response truncated due to max_tokens");
-      responseText += "\n\n*Response was trimmed for length. Try asking a more specific question.*";
-    }
-
-    // Build sources array from any web_search citations
-    // MGP internal sources are not exposed to the consumer.
-    // Only web grounding sources (external web results) are shown.
-    const responseSources: { title: string; url: string }[] = [];
-    let webSearchUseCount = 0;
-
-    for (const block of contentBlocks) {
-      if (block.type === "server_tool_use" && block.name === "web_search") {
-        webSearchUseCount++;
-      }
-      if (block.type === "text" && Array.isArray(block.citations)) {
-        for (const citation of block.citations) {
-          if (citation.url && !responseSources.some((s) => s.url === citation.url)) {
-            responseSources.push({
-              title: citation.title || citation.url,
-              url: citation.url,
-            });
-          }
-        }
-      }
-    }
-
-    console.log(`[gemini-chat] Web search ${useSearch ? "enabled" : "disabled"}, queries: ${webSearchUseCount}, sources: ${responseSources.length}`);
+    timings.mark("model");
+    const finished = finish(data.content || [], data.stop_reason ?? null);
+    const responseText = finished.content;
+    const responseSources = finished.sources;
+    timings.mark("total");
+    await saveTimings({ searches: finished.searches, model_calls: modelCalls, stream: false, input_tokens: data.usage?.input_tokens ?? null, output_tokens: data.usage?.output_tokens ?? null, cache_read: data.usage?.cache_read_input_tokens ?? null });
 
     return new Response(
       JSON.stringify({

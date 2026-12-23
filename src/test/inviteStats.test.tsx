@@ -19,7 +19,8 @@ const raw = {
   senders: 7,
   sent_5: 2,
   waitlisted_now: 31,
-  admitted_via: { pass: 11, waitlist: 4, device: 1 },
+  admitted_via: { pass: 11, waitlist: 4, device: 1, share: 6 },
+  share_links: { made: 3, people_in: 6 },
 };
 
 describe("Invite stats (lib/inviteStats.ts)", () => {
@@ -39,6 +40,8 @@ describe("Invite stats (lib/inviteStats.ts)", () => {
     const empty = parseInviteStats({ generated_at: "2026-12-23T18:00:00Z" })!;
     expect(empty.variants.map((v) => [v.sent, v.accepted])).toEqual([[0, 0], [0, 0]]);
     expect(empty.admitted_via).toEqual({ pass: 0, sent_5: 0, waitlist: 0, device: 0 });
+    expect(s.share_links).toEqual({ made: 3, people_in: 6 });
+    expect(empty.share_links).toEqual({ made: 0, people_in: 0 });
   });
 
   it("shows the accept rate as a whole percent, or a hyphen before any pass went out", () => {
@@ -67,6 +70,11 @@ describe("The admin panel's Invites section", () => {
     }
     expect(screen.getByText("Waitlist").parentElement).toHaveTextContent("Waitlist4");
     expect(screen.getByText("On the Waitlist Now").parentElement).toHaveTextContent("31");
+  });
+
+  it("shows shared links made and the people they let in", () => {
+    const { container } = render(<InvitesView s={s} />);
+    expect(container.textContent).toContain("Shared links: 3 made, 6 people in");
   });
 
   it("uses no em or en dashes and no trailing periods", () => {

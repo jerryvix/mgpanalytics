@@ -11,7 +11,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform, Share } from 'react-native';
 
-import { passMessage, passUrl } from '@shared/invite/pass';
+import { passMessage, passUrl, isPassCode } from '@shared/invite/pass';
 import { supabase } from '@/lib/supabase';
 
 export type SendResult =
@@ -94,4 +94,23 @@ export async function saveCard(name: string, avatarUrl: string): Promise<unknown
   const { data, error } = await supabase.rpc('set_my_card', { p_name: name, p_avatar_url: avatarUrl });
   if (error) throw error;
   return data;
+}
+
+/**
+ * Shared links let friends in too (Dec 23): the code of the member's share pass (up to 5 people,
+ * 48 hours; migration 20261223070000_share_passes.sql), or null when they aren't in yet, the server
+ * doesn't answer within 2.5 seconds, or anything else goes wrong. The share never waits longer.
+ */
+export async function sharePassCode(): Promise<string | null> {
+  try {
+    const res = await Promise.race([
+      supabase.rpc('create_share_pass'),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+    ]);
+    if (!res || res.error || !res.data) return null;
+    const code = (res.data as { code?: unknown }).code;
+    return typeof code === 'string' && isPassCode(code) ? code : null;
+  } catch {
+    return null;
+  }
 }

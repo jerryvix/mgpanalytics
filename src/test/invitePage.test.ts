@@ -106,6 +106,24 @@ describe("pass codes and avatars", () => {
 });
 
 describe("the pass page", () => {
+  it("on an iPhone with a download link, copies the pass and opens the download", () => {
+    const dl = "https://testflight.apple.com/join/AbCdEf12";
+    const html = invitePage({ code: CODE, pass: readPass(RAW), now: NOW, download: dl });
+    expect(html).toContain(`href="mgp://pass/${CODE}"`);
+    expect(html).toContain("Already have MGP? Open It");
+    expect(html).toContain(JSON.stringify(dl));
+    expect(html).toContain(`"https://www.mgp-analytics.com/i/${CODE}"`);
+    expect(html).toContain("navigator.clipboard.writeText");
+    // Everyone else (and every phone until the download exists) takes the pass in the web app
+    expect(html).toContain(`href="/app/?pass=${CODE}"`);
+  });
+
+  it("without a download link, sends every phone to the web app", () => {
+    const html = invitePage({ code: CODE, pass: readPass(RAW), now: NOW, download: "" });
+    expect(html).toContain(`href="/app/?pass=${CODE}"`);
+    expect(html).not.toContain("navigator.clipboard");
+  });
+
   it("an open pass shows who sent it, the countdown and Accept Your Pass", () => {
     const html = invitePage({ code: CODE, pass: readPass(RAW), now: NOW });
     expect(html).toContain("<h1>The numbers behind every game</h1>");

@@ -12,6 +12,7 @@ import { TakeRow } from '@/components/take-row';
 import { Font } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useFeed, type Game, type PlayerLine } from '@/lib/feed';
+import { sharePassCode } from '@/lib/passes';
 import { formatPropBet } from '@shared/odds/format';
 import { easternDate, whenLabel } from '@/lib/time';
 
@@ -97,9 +98,13 @@ function playerLineSub(l: PlayerLine): string {
 /**
  * Share (D-128): the game's own link, mgp-analytics.com/g/<sport>/<id>. In iMessage, X and the rest it
  * shows a picture of the game card with MGP along the bottom; tapping it on an iPhone opens the download.
+ * A member's link also carries their share pass: the page shows the game, then Accept Your Pass.
  */
-function shareGame(g: Game) {
+async function shareGame(g: Game) {
   const date = easternDate(g.start);
-  const url = `https://www.mgp-analytics.com/g/${g.sport.toLowerCase()}/${g.id}${date ? `?d=${date}` : ''}`;
+  // The link carries the member's share pass, so friends who tap it can get in (Dec 23)
+  const pass = await sharePassCode();
+  const q = new URLSearchParams({ ...(date ? { d: date } : {}), ...(pass ? { p: pass } : {}) }).toString();
+  const url = `https://www.mgp-analytics.com/g/${g.sport.toLowerCase()}/${g.id}${q ? `?${q}` : ''}`;
   Share.share({ message: `${matchupLabel(g)} on MGP`, url }).catch(() => undefined);
 }

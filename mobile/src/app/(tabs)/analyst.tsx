@@ -25,7 +25,7 @@ import { Icon, Mono, T, TopBar } from '@/components/night';
 import { TAB_BAR_SPACE } from '@/constants/layout';
 import { Font } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { askAnalyst } from '@/lib/analyst-api';
+import { askAnalyst, type LiveUpdate } from '@/lib/analyst-api';
 import { clipboardHasImage, pasteImage, pickImages, type Attachment } from '@/lib/attachments';
 import { useAuth } from '@/lib/auth';
 import { addMessage, createConversation, loadMessages } from '@/lib/chat-store';
@@ -72,6 +72,9 @@ export default function AnalystScreen() {
   const [draft, setDraft] = useState('');
   const [images, setImages] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
+  // The answer so far while it streams in (Dec 23)
+  const [streaming, setStreaming] = useState<LiveUpdate | null>(null);
+  const liveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [openFailed, setOpenFailed] = useState(false);
   // New with every chat on screen; message keys start with it
   const [chatKey, setChatKey] = useState(0);
@@ -157,6 +160,7 @@ export default function AnalystScreen() {
     setDraft('');
     setImages([]);
     setBusy(false);
+    setStreaming(null);
     setOpenFailed(false);
     setChatKey((k) => k + 1);
     router.setParams({ c: undefined });
@@ -241,7 +245,22 @@ export default function AnalystScreen() {
     const history = real.map(({ role, content, images: imgs }, i) => ({
       role, content, ...(imgs?.length && withImages.has(i) ? { images: imgs.map(({ mediaType, data }) => ({ mediaType, data })) } : {}),
     }));
-    const reply = await askAnalyst(history);
+    // The answer shows as it's written, redrawn at most every 80 ms
+    let pending: LiveUpdate | null = null;
+    const reply = await askAnalyst(history, (u) => {
+      if (chatToken.current !== token) return;
+      pending = u;
+      if (liveTimer.current) return;
+      liveTimer.current = setTimeout(() => {
+        liveTimer.current = null;
+        if (chatToken.current === token && pending) setStreaming(pending);
+      }, 80);
+    });
+    if (liveTimer.current) {
+      clearTimeout(liveTimer.current);
+      liveTimer.current = null;
+    }
+    setStreaming(null);
     // The chat changed while this was on its way (New Chat, History, another account): drop it
     if (chatToken.current !== token) return;
     sending.current = false;
@@ -411,10 +430,20 @@ export default function AnalystScreen() {
               ) : null}
             </View>
           ))}
-          {busy ? (
+          {busy && streaming?.text ? (
+            <View style={{ marginHorizontal: 16, marginTop: 14, gap: 8 }}>
+              <Markdown style={md} rules={mdRules as never} onLinkPress={openLink}>{plainDashes(streaming.text)}</Markdown>
+              {streaming.searching ? (
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                  <ActivityIndicator color={c.text} />
+                  <Mono>Checking the latest</Mono>
+                </View>
+              ) : null}
+            </View>
+          ) : busy ? (
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginHorizontal: 16, marginTop: 14 }}>
               <ActivityIndicator color={c.text} />
-              <Mono>Working on it</Mono>
+              <Mono>{streaming?.searching ? 'Checking the latest' : 'Working on it'}</Mono>
             </View>
           ) : null}
         </ScrollView>
