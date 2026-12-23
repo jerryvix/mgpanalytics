@@ -2852,6 +2852,7 @@ export type Database = {
       }
     }
     Functions: {
+      admin_invite_stats: { Args: never; Returns: Json }
       admin_traction: { Args: { days?: number }; Returns: Json }
       cleanup_expired_cache: { Args: never; Returns: undefined }
       cleanup_expired_oauth_states: { Args: never; Returns: undefined }

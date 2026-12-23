@@ -1,6 +1,7 @@
 /**
- * Profile (D-077): reached from the top-right button. Your account (sign in or out, delete
- * it), support, the privacy policy and terms, and the responsible gaming line.
+ * Profile (D-077): reached from the top-right button. Your pass card and passes (D-131,
+ * D-132), your account (sign in or out, delete it), support, the privacy policy and terms, and
+ * the responsible gaming line.
  */
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -8,9 +9,13 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { passNames } from '@shared/invite/pass';
 import { Icon, T } from '@/components/night';
+import { PassAvatar } from '@/components/pass-avatar';
+import { PassCardSheet } from '@/components/pass-card-sheet';
 import { GAMBLER_LABEL, GAMBLER_TEL, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from '@/constants/links';
 import { useTheme } from '@/hooks/use-theme';
+import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { useTour } from '@/lib/tour';
 import { PUBLISHABLE_KEY, SUPABASE_URL, supabase } from '@/lib/supabase';
@@ -35,6 +40,8 @@ export default function ProfileScreen() {
   const c = useTheme();
   const { user, signedIn } = useAuth();
   const tour = useTour();
+  const { me } = useAccess();
+  const [cardOpen, setCardOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const deletingNow = useRef(false);
 
@@ -95,7 +102,17 @@ export default function ProfileScreen() {
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 40 }}>
         <T size={26} weight="semibold" style={{ letterSpacing: -0.5 }}>Profile</T>
-        <View style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: c.border }}>
+        <Pressable onPress={() => setCardOpen(true)} accessibilityRole="button" accessibilityLabel="Your pass card"
+          style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.border }}>
+          <PassAvatar url={me?.avatarUrl} initials={passNames(me?.name)?.initials} size={52} ring={false} />
+          <View style={{ flex: 1, gap: 3 }}>
+            <T size={17} weight="semibold">{passNames(me?.name)?.short ?? 'Pick Your Look'}</T>
+            <T size={14}>{me?.avatarUrl ? 'Your name and picture on passes' : 'Add a photo or pick a player'}</T>
+          </View>
+          <Icon name="chevron.right" size={15} />
+        </Pressable>
+        <Row label="Your Passes" desc="Each pass gets a friend in right away" icon="chevron.right" onPress={() => router.push('/passes')} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: c.border }}>
           <View style={{ flex: 1, gap: 3 }}>
             <T size={17} weight="semibold">Account</T>
             <T size={14}>{signedIn ? user?.email ?? '' : 'Sign in to ask The Analyst'}</T>
@@ -115,6 +132,7 @@ export default function ProfileScreen() {
           <T size={14} style={{ lineHeight: 20 }}>Gambling problem? Call <T size={14} weight="semibold" style={{ textDecorationLine: 'underline' }}>{GAMBLER_LABEL}</T></T>
         </Pressable>
       </ScrollView>
+      <PassCardSheet visible={cardOpen} onClose={() => setCardOpen(false)} />
     </SafeAreaView>
   );
 }
