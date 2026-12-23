@@ -1,8 +1,8 @@
 /**
- * The door (D-131, D-137): MGP is invite only. Everyone new signs in (Apple, Google or email),
- * picks a name and a look, then sends 5 passes or joins the waitlist. They're in once 5 people new
- * to MGP open their passes. A friend's pass brings you to the door and says who invited you; it
- * doesn't let you in by itself. The server also lets everyone on the waitlist in 24 hours after
+ * The door (D-131, D-137, D-140): MGP is invite only. Everyone new signs in (Apple, Google or
+ * email), picks a name and a look, then sends 5 passes (the 5th lets them in right away) or joins
+ * the waitlist. A friend's pass brings you to the door, says who invited you and counts toward the
+ * sender's reach; it doesn't let you in by itself. The server also lets everyone on the waitlist in 24 hours after
  * they joined it, and the app never says so (owner, Dec 23).
  *
  * - A pass arrives as mgp-analytics.com/app/?pass=<code> (the web app, from the link page's
@@ -50,7 +50,7 @@ type Status = 'loading' | 'in' | 'waitlist';
 type Access = {
   status: Status;
   me: Me | null;
-  /** Just got in (5 friends opened their passes, or the waitlist opened): You're In shows next */
+  /** Just got in (5 passes sent, or the waitlist opened): You're In shows next */
   justIn: boolean;
   /** Who invited this person: from their account, or from the pass they opened before signing in */
   inviter: Inviter | null;

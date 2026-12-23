@@ -885,3 +885,9 @@ It returns `{candidate_id, sentence, show_ticker, reason}`.
 **Date:** 2026-12-23 · **By:** Owner (picked option C of three; "remove all these identifiers")
 - The link page's Invite Only tag is bold slanted Barlow Condensed italic on a solid MGP green chip, like a TV score bug (it replaced thin tracked mono letters in a gray outline, which read as generic). "MGP is early access" is set to the tag's size, 16px.
 - The small tracked labels above the onboarding titles are gone: Invite Only (sign-in), Your Pass Card, Skip the Line, Your Passes, Waitlist. The link page keeps its Invite Only tag.
+
+### D-140 Sending 5 passes gets you in right away
+**Date:** 2026-12-23 · **By:** Owner ("once a person SENDS 5 passes to new people then they're good to enter immediately. The key is sending... cast as wide a net as possible")
+- The 5th pass sent lets the sender in on the spot (`mark_pass_sent`, admitted_via `sent_5`). Replaces D-137's rule that 5 people new to MGP had to open them. Anyone who had already sent 5 is let in by the migration.
+- Still in place from D-137: sign-in is required, a friend's pass doesn't let the person who opens it in, guests don't join the waitlist, and opens by people new to MGP are recorded (`passes_opened`, `invited_by`) to measure reach. iOS doesn't tell an app who a pass went to, so sends to people already on MGP can't be blocked; the open counts show how much reach the sends bring.
+- Copy: Send 5 Passes says "Send 5 and you're in"; the waitlist says "Send 5 passes and you're in right away" and counts "N of 5 sent"; You're In says "Your 5 passes are out". Migration `20261223090000_send_five_gets_you_in.sql`, checked on a local Postgres.

@@ -2,7 +2,7 @@
  * The door (D-131, D-137), for everyone new, invited or not:
  * 1. Sign in (Apple, Google or email), under "Jerry Invited You" when they came from a pass.
  * 2. Pick Your Look, then Send 5 Passes (the passes screen), or Join the Waitlist.
- * 3. The waitlist: they're in once 5 people new to MGP open their passes. The server quietly lets
+ * 3. The waitlist: sending 5 passes lets them in right away (D-140). The server quietly lets
  *    everyone in 24 hours after they joined; this screen never says so (owner, Dec 23).
  */
 import { Image } from 'expo-image';
@@ -19,7 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 
-/** How often the waitlist asks whether friends opened their passes */
+/** How often the waitlist asks whether the door opened */
 const RECHECK_MS = 20_000;
 /** Once per app launch, someone who just signed in goes straight on to Pick Your Look and Send 5 */
 const door = { sentOn: false };
@@ -40,14 +40,14 @@ function WaitlistScreenBody() {
   const c = useTheme();
   const { isGuest } = useAuth();
   const { me, inviter, refresh } = useAccess();
-  const opened = Math.min(me?.accepted ?? 0, 5);
+  const sent = Math.min(me?.sent ?? 0, 5);
 
   // Signed in with email (or came back to the app) before sending anything: on to the next step
   useEffect(() => {
     if (!isGuest && me && !me.guest && me.sent === 0 && !door.sentOn) goSend();
   }, [isGuest, me]);
 
-  // Friends open their passes while this screen is up: let them in without a restart
+  // The waitlist may open while this screen is up: let them in without a restart
   useEffect(() => {
     if (isGuest) return;
     const t = setInterval(() => {
@@ -88,8 +88,8 @@ function WaitlistScreenBody() {
         <View style={{ alignItems: 'center', gap: 10 }}>
           <Display size={70}>{"You're on the List"}</Display>
           <T size={20} weight="semibold" style={{ marginTop: 8 }}>Skip the line</T>
-          <T size={16} style={{ color: c.textSecondary, textAlign: 'center', lineHeight: 22, maxWidth: 300 }}>{"Once 5 friends open your passes, you're in"}</T>
-          <Eyebrow style={{ color: opened > 0 ? c.brand : c.text, marginTop: 6 }}>{`${opened} of 5 opened`}</Eyebrow>
+          <T size={16} style={{ color: c.textSecondary, textAlign: 'center', lineHeight: 22, maxWidth: 300 }}>{"Send 5 passes and you're in right away"}</T>
+          <Eyebrow style={{ color: sent > 0 ? c.brand : c.text, marginTop: 6 }}>{`${sent} of 5 sent`}</Eyebrow>
         </View>
         <View style={{ flex: 1 }} />
         <View style={{ gap: 4 }}>

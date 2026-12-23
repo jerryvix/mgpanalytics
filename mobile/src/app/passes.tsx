@@ -1,7 +1,7 @@
 /**
  * Passes (D-131, D-137). Two ways in:
  * - from=door: everyone new, right after signing in. Pick Your Look opens first, then Send 5
- *   Passes; they're in once 5 people new to MGP open them. Join the Waitlist skips sending, in
+ *   Passes; the 5th pass sent lets them in (D-140). Join the Waitlist skips sending, in
  *   one tap (sending isn't required, App Review 5.1.1(v); owner: "I don't want to deter people").
  * - Profile, or once for everyone already in: your passes, 5 out at a time.
  */
@@ -71,7 +71,7 @@ function PassesScreenBody() {
     }
   }, [me, mode]);
 
-  // In (5 friends opened their passes): on to You're In and the tour
+  // In (the 5th pass went out): on to You're In and the tour
   useEffect(() => {
     if (mode === 'door' && status === 'in') {
       if (router.canDismiss()) router.dismissAll();
@@ -105,7 +105,7 @@ function PassesScreenBody() {
   };
 
   const head = onboarding
-    ? { title: 'Send 5 Passes', sub: "You're in once 5 friends open their pass" }
+    ? { title: 'Send 5 Passes', sub: "Send 5 and you're in" }
     : { title: `${plural(left, 'Pass', 'Passes')} Left`, sub: "Send passes to friends who aren't on MGP yet. A pass comes back if it isn't opened in 24 hours" };
 
   const buttonLabel = left === 0
@@ -167,7 +167,7 @@ function PassesScreenBody() {
 
       <View style={{ paddingHorizontal: 20, paddingTop: 6, gap: 10 }}>
         {onboarding ? (
-          <Eyebrow style={{ color: opened > 0 ? c.brand : c.text }}>{`${Math.min(sent, 5)} of 5 sent · ${Math.min(opened, 5)} opened`}</Eyebrow>
+          <Eyebrow style={{ color: sent > 0 ? c.brand : c.text }}>{`${Math.min(sent, 5)} of 5 sent`}</Eyebrow>
         ) : null}
         <GreenButton label={buttonLabel} onPress={send} busy={sending} disabled={left === 0} />
         {onboarding ? <QuietButton label="Join the Waitlist" onPress={leave} /> : <View style={{ height: 8 }} />}
