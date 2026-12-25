@@ -912,3 +912,11 @@ It returns `{candidate_id, sentence, show_ticker, reason}`.
 - The tests run against the committed web app, so rebuild it (`python3 scripts/web-app/build.py`) in any pull request that changes the app, as before. Native-only paths (Sign in with Apple, Contacts, Messages) still need a TestFlight check.
 - Lint skips `.claude/` and `public/app/` (generated or tooling files), so the lint check starts green.
 - The web app now shows send errors under the button; Alert does nothing on the web, so they were silent before.
+
+### D-144 Sign-in is required: no way into the app without an account
+**Date:** 2026-12-25 · **By:** Owner ("we should require a sign-in because that's how we're going to get more distribution... can you double-check that?")
+- The door already had no Not Now, but three back doors let a guest in without signing in: a slow or failed access check opened the app after 6 seconds (meant to keep members from being locked out when the server is down), a phone that was ever let in let in whoever opened it next, even signed out, and the old Get Started screen (Join MGP Free, with Not Now) then waved them through.
+- Now: a slow or failed check opens the app only for a signed-in account; a guest goes to the door. The phone's memory counts only for a signed-in account (app, and `my_access` in `20261225090000_sign_in_required.sql`). Get Started is deleted.
+- Tests: three new onboarding tests (slow server, server error, remembered phone) failed on the old web app, landing on Get Started, and pass now.
+- Not changed: the website's dashboard already requires sign-in but not passes (the door is app only); the data feed answers anyone holding the app's public key, a technical path that's a hardening task for later.
+- App Store phones run build 10, so this and the D-142 fixes are also published to build 10's runtime from a build 10 tree (see RUNBOOK).

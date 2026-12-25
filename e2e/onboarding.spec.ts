@@ -112,3 +112,29 @@ test("a member signing in from a friend's link skips You're In", async ({ page }
   await page.waitForTimeout(3000);
   await expect(page).not.toHaveURL(/youre-in/);
 });
+
+// Sign-in is required (owner, Dec 25, D-144): nothing lets someone into the app without an account
+test.describe("no way in without signing in", () => {
+  // Checked once the app has stopped waiting for the server (6 seconds), before it ever answers
+  const door = async (page: Page) => {
+    await page.waitForTimeout(9000);
+    expect(page.url()).toMatch(/\/app\/waitlist/);
+    await expect(page.getByText("Sign in to claim your spot")).toBeVisible({ timeout: 1000 });
+  };
+
+  test("a slow server sends a guest to the door, not into the app", async ({ page }) => {
+    await start(page, PASS_LINK, { access: 30_000 });
+    await door(page);
+  });
+
+  test("a server error sends a guest to the door, not into the app", async ({ page }) => {
+    await start(page, PASS_LINK, { access: "fail" });
+    await door(page);
+  });
+
+  test("a phone that was let in before still asks a signed-out person to sign in", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("mgp-admitted-v1", "yes"));
+    await start(page, PASS_LINK, { access: 30_000 });
+    await door(page);
+  });
+});

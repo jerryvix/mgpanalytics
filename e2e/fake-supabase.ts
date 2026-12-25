@@ -36,6 +36,8 @@ export type FakeOptions = {
   marks?: ("ok" | "fail")[];
   /** Extra delay on every answer, in ms */
   latency?: number;
+  /** my_access answers this many ms late, or not at all with "fail" (a 500) */
+  access?: number | "fail";
 };
 
 export type Fake = {
@@ -141,7 +143,11 @@ export async function fakeSupabase(page: Page, opts: FakeOptions = {}): Promise<
       if (!user || user.is_anonymous) return reply(route, { status: "signed_out" });
       return reply(route, { status: fake.state.admitted ? "already_in" : "accepted", first_name: "Jerry", short_name: "Jerry V", initials: "JV" });
     }
-    if (fn === "my_access") return reply(route, access());
+    if (fn === "my_access") {
+      if (opts.access === "fail") return reply(route, { message: "boom" }, 500);
+      if (opts.access) return new Promise<void>((done) => setTimeout(() => done(reply(route, access())), opts.access as number));
+      return reply(route, access());
+    }
     if (fn === "set_my_card") {
       fake.state.name = String(body.p_name ?? "");
       fake.state.avatar_url = String(body.p_avatar_url ?? "");
