@@ -920,3 +920,8 @@ It returns `{candidate_id, sentence, show_ticker, reason}`.
 - Tests: three new onboarding tests (slow server, server error, remembered phone) failed on the old web app, landing on Get Started, and pass now.
 - Not changed: the website's dashboard already requires sign-in but not passes (the door is app only); the data feed answers anyone holding the app's public key, a technical path that's a hardening task for later.
 - App Store phones run build 10, so this and the D-142 fixes are also published to build 10's runtime from a build 10 tree (see RUNBOOK).
+
+### D-145 Photo uploads work: each person can read back their own photo
+**Date:** 2026-12-25 · **By:** Owner (screenshot: "That Photo Didn't Upload", every time)
+- No photo had ever uploaded: storage adds the file with INSERT ... RETURNING, and the returned row needs a select rule, which the avatars bucket never had (only add, change, remove). Shown on the live database inside rolled-back transactions: the add fails with "new row violates row-level security policy" today and succeeds with the rule.
+- `20261225100000_avatars_read_own.sql` adds "Avatars: see your own" (authenticated, own folder). Server only, so every build is fixed at once.
