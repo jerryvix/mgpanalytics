@@ -7,8 +7,8 @@
 //
 // Share links are invite links (migration 20261223070000_share_passes.sql): the app adds the
 // sharer's share pass, /g/<sport>/<id>?d=<date>&p=<code>. While that pass is open the page shows
-// the card, then who invited you, the countdown and Accept Your Pass (the game in the web app, with
-// the pass), and doesn't send phones away. A share pass lets up to 5 people in within 48 hours, so
+// the card, then who invited you, the countdown and Accept Your Pass: on an iPhone it copies the
+// pass and opens the App Store (D-146); anywhere else it opens the game in the web app, with the pass. A share pass lets up to 5 people in within 48 hours, so
 // one card sent to a group chat works for each of them. Once it's used up or expired, the page
 // works as it does without a pass.
 
@@ -112,7 +112,7 @@ function inviteAvatar(pass) {
 }
 
 /** The invite box under the card, the same look as the pass page's (api/invite.js) */
-function inviteBox(code, pass, params, now) {
+function inviteBox(code, pass, params, now, download = "") {
   const name = pass.firstName ? `${escapeHtml(pass.firstName)} invited you` : "A friend invited you";
   const left = pass.expiresAt === null ? "MGP IS INVITE ONLY" : `PASS EXPIRES IN ${formatCountdown(pass.expiresAt - now)}`;
   // The countdown ticks in the page; at zero the pass is done, so the button becomes Join the List
@@ -146,7 +146,32 @@ function inviteBox(code, pass, params, now) {
   </div>
   <a class="go" id="go" href="${escapeHtml(acceptUrl(params, code))}">Accept Your Pass</a>
 </div>
-<p>Free, on any phone. Betting Splits, trends and Capper Picks for every game</p>${script}`;
+<p>Free, on any phone. Betting Splits, trends and Capper Picks for every game</p>${download ? `
+<p id="have" hidden><a href="${escapeHtml(`mgp://pass/${code}`)}" style="color:#A1A1A6">Already have MGP? Open It</a></p>` : ""}${script}${download ? iphoneToStore(code, download) : ""}`;
+}
+
+/**
+ * An iPhone goes to the App Store (owner, Dec 25: "I want to funnel people to the App Store"): Accept
+ * Your Pass copies the pass, then opens the download, and the app reads the pass on first open
+ * (D-135), the same as the pass page (api/invite.js). Android and computers keep the web app. D-146.
+ */
+function iphoneToStore(code, download) {
+  return `
+<script>
+(function () {
+  if (!/iPhone|iPod/.test(navigator.userAgent)) return;
+  var go = document.getElementById("go"), have = document.getElementById("have");
+  var link = ${JSON.stringify(`${SITE}/i/${code}`)}, dl = ${JSON.stringify(download)};
+  go.setAttribute("href", dl);
+  have.hidden = false;
+  go.addEventListener("click", function (e) {
+    if (go.textContent !== "Accept Your Pass") return;
+    e.preventDefault();
+    var done = function () { location.href = dl; };
+    try { navigator.clipboard.writeText(link).then(done, done); } catch (err) { done(); }
+  });
+})();
+</script>`;
 }
 
 const INVITE_STYLE = `
@@ -223,7 +248,7 @@ export function sharePage({ params, game, download = DOWNLOAD_URL, code = null, 
 </head>
 <body>
 <img class="card" src="${escapeHtml(image)}" width="1200" height="630" alt="${title}">
-${invite ? inviteBox(code, invite, params, now) : `<a class="get" href="${escapeHtml(button.href)}">${button.label}</a>
+${invite ? inviteBox(code, invite, params, now, download) : `<a class="get" href="${escapeHtml(button.href)}">${button.label}</a>
 <p>${ended ?? `${download ? "Free on iPhone. " : "Free, on any phone. "}Betting Splits, trends and Capper Picks for every game`}</p>
 <script>
   // On a phone, the link goes straight in: the download on an iPhone once there is one,

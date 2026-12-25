@@ -175,6 +175,21 @@ describe("share links that carry a pass", () => {
     expect(html).toContain(">Accept Your Pass</a>");
   });
 
+  it("on an iPhone, Accept Your Pass copies the pass and opens the App Store (D-146)", () => {
+    const store = "https://apps.apple.com/app/id6838568637";
+    const html = sharePage({ params, game, download: store, code: CODE, pass: { ...UNKNOWN, status: "open" }, now: NOW });
+    expect(html).toContain("if (!/iPhone|iPod/.test(navigator.userAgent)) return;");
+    expect(html).toContain(`var link = "https://www.mgp-analytics.com/i/${CODE}", dl = "${store}";`);
+    expect(html).toContain("navigator.clipboard.writeText(link)");
+    expect(html).toContain(`<p id="have" hidden><a href="mgp://pass/${CODE}"`);
+    // The link everyone else follows is still the game in the web app
+    expect(html).toContain(`<a class="go" id="go" href="${ACCEPT}">Accept Your Pass</a>`);
+    // No download link yet: no App Store script
+    const none = sharePage({ params, game, download: "", code: CODE, pass: { ...UNKNOWN, status: "open" }, now: NOW });
+    expect(none).not.toContain("navigator.clipboard");
+    expect(none).not.toContain('id="have"');
+  });
+
   it("a used or expired pass falls back to today's page and says so", () => {
     for (const status of ["used", "expired"] as const) {
       const html = sharePage({ params, game, download: "", code: CODE, pass: { ...UNKNOWN, firstName: "Jerry", status } });
