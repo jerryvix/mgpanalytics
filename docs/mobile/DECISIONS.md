@@ -925,3 +925,15 @@ It returns `{candidate_id, sentence, show_ticker, reason}`.
 **Date:** 2026-12-25 · **By:** Owner (screenshot: "That Photo Didn't Upload", every time)
 - No photo had ever uploaded: storage adds the file with INSERT ... RETURNING, and the returned row needs a select rule, which the avatars bucket never had (only add, change, remove). Shown on the live database inside rolled-back transactions: the add fails with "new row violates row-level security policy" today and succeeds with the rule.
 - `20261225100000_avatars_read_own.sql` adds "Avatars: see your own" (authenticated, own folder). Server only, so every build is fixed at once.
+
+### D-146 Game links send iPhones to the App Store too
+**Date:** 2026-12-25 · **By:** Owner ("I wanted to funnel people to the App Store to download the app"; picked "Always the App Store")
+- A friend opened a shared game link: the pass box's Accept Your Pass went to the game in the web app, because share links with an open pass kept phones on the web (D-128). Invite links already went to the App Store on iPhone (D-138).
+- Now on an iPhone, once the App Store link exists, Accept Your Pass copies the pass (`/i/<code>`) and opens the App Store, and "Already have MGP? Open It" appears; the app picks the pass up on first open (D-135). Android and computers keep the game in the web app, since there's no Android app. Checked in a browser at iPhone and Pixel size.
+- Kept (owner): the door as is, sign in, then send 5 or Join the Waitlist (24 hours).
+
+### D-147 Analyst pricing is planned but switched off
+**Date:** 2026-12-25 · **By:** Owner ("3 messages and then they need to pay"; then "keep it back end... you don't need to show anything to any of the users... get in their rotation")
+- The plan: 3 free Analyst messages a day, then $9.99 a month (Apple in-app purchase on iPhone). Nothing is shown to anyone and no limit beyond the 50-a-day spend cap (D-109) applies until the owner turns it on.
+- Usage is already counted per person per day (`analyst_usage`), so the effect of a 3-a-day line can be read before turning it on. Dec 25: 2 people have used the Analyst; 1 went past 3 on one day.
+- Turning it on later needs: the Paid Apps agreement, banking and tax in App Store Connect, a $9.99 monthly subscription product, Small Business Program enrollment (15%), an in-app purchase module in a new build, purchase checks on the server, and a paywall screen.
