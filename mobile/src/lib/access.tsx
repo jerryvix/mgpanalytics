@@ -189,15 +189,25 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     setStatus(s);
   }, []);
 
+  // A slow or failed check opens the app only for a signed-in account; someone who hasn't signed in
+  // goes to the door instead, which asks them to (owner, Dec 25: sign-in is required, D-144)
+  const signedIn = ready && !!uid && !guest;
+  const signedInRef = useRef(false);
   useEffect(() => {
-    boot.then(() => {
-      if (deviceAdmitted && statusRef.current === 'loading') setBoth('in');
-    });
+    signedInRef.current = signedIn;
+  }, [signedIn]);
+  useEffect(() => {
+    if (!ready) return;
+    if (signedIn) {
+      boot.then(() => {
+        if (deviceAdmitted && statusRef.current === 'loading') setBoth('in');
+      });
+    }
     const t = setTimeout(() => {
-      if (statusRef.current === 'loading') setBoth('in');
+      if (statusRef.current === 'loading') setBoth(signedIn ? 'in' : 'waitlist');
     }, OPEN_ANYWAY_MS);
     return () => clearTimeout(t);
-  }, [setBoth]);
+  }, [ready, signedIn, setBoth]);
 
   const apply = useCallback((raw: unknown) => {
     const next = parseMe(raw);
@@ -236,12 +246,12 @@ export function AccessProvider({ children }: { children: ReactNode }) {
         if (pendingPass && !guest) await accept(pendingPass);
         const { data, error } = await supabase.rpc('my_access', { p_device_admitted: deviceAdmitted });
         if (error || !parseMe(data)) {
-          if (statusRef.current === 'loading') setBoth('in');
+          if (statusRef.current === 'loading') setBoth(signedInRef.current ? 'in' : 'waitlist');
           return;
         }
         apply(data);
       } catch {
-        if (statusRef.current === 'loading') setBoth('in');
+        if (statusRef.current === 'loading') setBoth(signedInRef.current ? 'in' : 'waitlist');
       }
     })().finally(() => {
       checking.current = null;

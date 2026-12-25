@@ -24,7 +24,7 @@ export default function TodayScreen() {
   const games = data?.games ?? [];
   const asOf = games.map((g) => g.splitsAsOf).filter(Boolean).sort().pop();
   const tour = useTour();
-  const { ready, signedIn } = useAuth();
+  const { ready } = useAuth();
   const access = useAccess();
   // First run (D-124, D-125, D-131): You're In and the passes step, Get Started for guests, then
   // the tour, once today's games have loaded so the tour can point at one. Runs each time Today
@@ -35,8 +35,8 @@ export default function TodayScreen() {
   // opens without the step)
   const admitted = access.status === 'in' && access.me?.admitted === true;
   useFocusEffect(useCallback(() => {
-    if (settled && ready && access.status !== 'loading') nextFirstRunStep({ isGuest: !signedIn, youreIn, admitted }, tour.maybeStart);
-  }, [settled, ready, signedIn, youreIn, admitted, access.status, tour]));
+    if (settled && ready && access.status !== 'loading') nextFirstRunStep({ youreIn, admitted }, tour.maybeStart);
+  }, [settled, ready, youreIn, admitted, access.status, tour]));
   const firstSport = sports.find((s) => games.some((g) => g.sport === s));
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.bg }}>

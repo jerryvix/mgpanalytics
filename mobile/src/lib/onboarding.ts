@@ -3,23 +3,16 @@
  * friend's pass or the waitlist, access.tsx), then on Today:
  * 1. You're In, the moment the door opens (5 friends opened their passes, or the waitlist), then the tour
  * 2. Your passes, once per phone for anyone in who hasn't seen them (existing users included)
- * 3. Get Started for guests (once per phone), except someone who just came in on a pass
- * 4. The tour
+ * 3. The tour
+ * Get Started (Join MGP Free, with Not Now) is gone: sign-in is required at the door (D-144).
  * Today calls `nextFirstRunStep` each time it comes into view.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 
-const GET_STARTED_KEY = 'get-started-v1';
 const PASSES_KEY = 'passes-intro-v1';
 
-let seen: boolean | null = null;
 let passesSeen: boolean | null = null;
-
-export function rememberGetStarted(): void {
-  seen = true;
-  AsyncStorage.setItem(GET_STARTED_KEY, 'yes').catch(() => undefined);
-}
 
 export function rememberPassesIntro(): void {
   passesSeen = true;
@@ -35,13 +28,12 @@ async function read(key: string): Promise<boolean> {
 }
 
 export async function nextFirstRunStep(
-  { isGuest, youreIn, admitted }: { isGuest: boolean; youreIn: boolean; admitted: boolean },
+  { youreIn, admitted }: { youreIn: boolean; admitted: boolean },
   then: () => void,
 ): Promise<void> {
   if (youreIn) {
     // They signed in, picked a look and sent passes at the door (D-137): straight to the tour next
     rememberPassesIntro();
-    rememberGetStarted();
     router.push('/youre-in');
     return;
   }
@@ -49,12 +41,6 @@ export async function nextFirstRunStep(
   if (admitted && !passesSeen) {
     passesSeen = true;
     router.push('/passes');
-    return;
-  }
-  if (seen === null) seen = await read(GET_STARTED_KEY);
-  if (isGuest && !seen) {
-    seen = true; // asked once, whatever happens next
-    router.push('/get-started');
     return;
   }
   then();

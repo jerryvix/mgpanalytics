@@ -114,7 +114,6 @@ function RootStack({ welcomed }: { welcomed: boolean }) {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="game/[id]" />
           <Stack.Screen name="profile" options={{ presentation: 'card' }} />
-          <Stack.Screen name="get-started" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="analyst-history" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         <Stack.Protected guard={welcomed && waitlisted} redirectTo={welcomed ? '/' : '/welcome'}>
