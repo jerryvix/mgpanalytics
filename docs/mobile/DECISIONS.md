@@ -937,3 +937,9 @@ It returns `{candidate_id, sentence, show_ticker, reason}`.
 - The plan: 3 free Analyst messages a day, then $9.99 a month (Apple in-app purchase on iPhone). Nothing is shown to anyone and no limit beyond the 50-a-day spend cap (D-109) applies until the owner turns it on.
 - Usage is already counted per person per day (`analyst_usage`), so the effect of a 3-a-day line can be read before turning it on. Dec 25: 2 people have used the Analyst; 1 went past 3 on one day.
 - Turning it on later needs: the Paid Apps agreement, banking and tax in App Store Connect, a $9.99 monthly subscription product, Small Business Program enrollment (15%), an in-app purchase module in a new build, purchase checks on the server, and a paywall screen.
+
+### D-148 Every invite shows who sent it
+**Date:** 2026-12-26 · **By:** Owner ("when I invite people, they should see my picture and stuff. And it should be like that for everybody... it'll feel more personable")
+- Links already show the sender's card (name and photo) when they have one. Confirmed live: a game link from the owner's phone account shows "Jerrbear invited you" with his photo. 59 of 61 members had no card, so their links said "A friend invited you".
+- Now: a member with no name or photo who taps Share on a game gets Pick Your Look first (once per game screen; Not Now still shares). Send a Pass already asked. The sheet says "Friends see this on every pass and game you share".
+- One-time fill: members whose Google or Apple account shared a name and photo get them on their card (what the door does on first app open, `my_access`), so the 14 who only used the website show up too. The owner's 30-day link (`qqsram97jv`) moves to his phone account, which has his photo.

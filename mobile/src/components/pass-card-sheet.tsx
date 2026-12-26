@@ -71,7 +71,7 @@ function CardForm({ onClose, onSaved }: Omit<Props, 'visible'>) {
           <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 14, gap: 10 }} keyboardShouldPersistTaps="handled">
             <View style={{ gap: 8 }}>
               <Display size={34}>Pick Your Look</Display>
-              <T size={15} style={{ color: c.textSecondary, textAlign: 'center' }}>Friends see this on every pass you send</T>
+              <T size={15} style={{ color: c.textSecondary, textAlign: 'center' }}>Friends see this on every pass and game you share</T>
             </View>
 
             <View style={{ alignItems: 'center', gap: 0 }}>
