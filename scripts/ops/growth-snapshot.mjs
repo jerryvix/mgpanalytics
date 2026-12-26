@@ -33,7 +33,7 @@ const people = await q(`
     case when coalesce(u.is_anonymous, false) then 'Guest' else initcap(coalesce(u.raw_app_meta_data->>'provider', 'email')) end as sign_in,
     (public.has_role(u.id, 'admin'::public.app_role) or split_part(u.email, '@', 2) = 'mgp-analytics.com') as team,
     (p.avatar_url is not null and p.display_name is not null) as has_card
-  from auth.users u join public.profiles p on p.id = u.id
+  from auth.users u left join public.profiles p on p.id = u.id
   order by u.created_at`);
 
 const activity = await q(`
