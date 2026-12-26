@@ -4,7 +4,8 @@
 //   activity.json one row per person per US Eastern day they opened MGP (app or web) or asked the Analyst
 //   passes.json   one row per pass: when it was sent and how many friends it brought in
 //   updated.json  one row: when this snapshot was taken
-// No emails leave the database: people are keyed by a short id, and named by first name and last initial.
+// No full emails leave the database: people are keyed by a short id and named by first name and last initial
+// (an account with no name shows the part of its email before the @, for the owner's eyes only).
 // Usage: NODE_USE_ENV_PROXY=1 node scripts/ops/growth-snapshot.mjs <out-dir>
 // Reads through the Supabase Management API. In a cloud session the proxy supplies the token.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -25,7 +26,7 @@ const people = await q(`
   select left(md5(u.id::text), 8) as u,
     coalesce(nullif(initcap(split_part(btrim(coalesce(p.display_name, u.raw_user_meta_data->>'full_name', u.raw_user_meta_data->>'name', '')), ' ', 1)), '')
       || coalesce(' ' || nullif(upper(left(split_part(btrim(coalesce(p.display_name, u.raw_user_meta_data->>'full_name', u.raw_user_meta_data->>'name', '')), ' ', 2), 1)), ''), ''),
-      case when coalesce(u.is_anonymous, false) then 'Guest' else 'No Name' end) as name,
+      case when coalesce(u.is_anonymous, false) then 'Guest' else coalesce(nullif(split_part(u.email, '@', 1), ''), 'No Name') end) as name,
     to_char(u.created_at ${ET}, 'YYYY-MM-DD') as joined,
     to_char(p.admitted_at ${ET}, 'YYYY-MM-DD') as got_in,
     to_char(p.waitlisted_at ${ET}, 'YYYY-MM-DD') as waitlisted,
