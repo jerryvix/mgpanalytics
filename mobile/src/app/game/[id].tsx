@@ -1,6 +1,6 @@
 /** The game page (D-055, D-075, D-076, D-105): Betting Splits first, the one line and the player line, the shows' Takes. */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -8,9 +8,11 @@ import { matchupLabel, winnerOf } from '@/components/game-row';
 import { Empty, Icon, Logo, OneLineText, SectionTitle, T, Wordmark } from '@/components/night';
 import { SplitsBlock } from '@/components/splits';
 import { MarketNotes } from '@/components/market-notes';
+import { PassCardSheet } from '@/components/pass-card-sheet';
 import { TakeRow } from '@/components/take-row';
 import { Font } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useAccess } from '@/lib/access';
 import { useFeed, type Game, type PlayerLine } from '@/lib/feed';
 import { sharePassCode } from '@/lib/passes';
 import { formatPropBet } from '@shared/odds/format';
@@ -31,6 +33,20 @@ export default function GameScreen() {
   const w = g ? winnerOf(g) : null;
   // D-087: final games bold the winner's name and score and gray the loser's
   const result = (side: 'away' | 'home') => (!w ? undefined : side === w ? { fontFamily: Font.semibold } : { color: c.textTertiary });
+  // Friends see who sent the link (owner, Dec 26: "they should see my picture... for everybody"): a
+  // member with no name or photo on their card picks them before the first share. Not Now still shares. D-148
+  const { me } = useAccess();
+  const [cardOpen, setCardOpen] = useState(false);
+  const askedForCard = useRef(false);
+  const onShare = () => {
+    if (!g) return;
+    if (me && !me.guest && (!me.name || !me.avatarUrl) && !askedForCard.current) {
+      askedForCard.current = true;
+      setCardOpen(true);
+      return;
+    }
+    shareGame(g);
+  };
   const circle = { width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface, alignItems: 'center' as const, justifyContent: 'center' as const };
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.bg }}>
@@ -41,7 +57,7 @@ export default function GameScreen() {
         </View>
         <Pressable accessibilityLabel="Back" onPress={() => router.back()} style={circle}><Icon name="chevron.left" size={18} /></Pressable>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Pressable accessibilityLabel="Share" style={circle} onPress={() => g && shareGame(g)}>
+          <Pressable accessibilityLabel="Share" style={circle} onPress={onShare}>
             <Icon name="square.and.arrow.up" size={18} />
           </Pressable>
         </View>
@@ -82,6 +98,11 @@ export default function GameScreen() {
           </>
         ) : null}
       </ScrollView>
+      <PassCardSheet visible={cardOpen} onClose={() => {
+        setCardOpen(false);
+        // Saved or Not Now, the share goes on once the sheet is down
+        if (g) setTimeout(() => shareGame(g), 450);
+      }} />
     </SafeAreaView>
   );
 }
