@@ -68,6 +68,17 @@ function shapeTeam(c: any) {
   };
 }
 
+// ESPN files a moved game under its original date (the Rose Bowl moved from Jan 1 to Jan 2 stayed on Jan 1's
+// scoreboard), so a day reads the dates either side too and keeps the games that start on it, Eastern time
+// deno-lint-ignore no-explicit-any
+async function eventsOn(sport: Sport, date: string): Promise<any[]> {
+  const t = Date.parse(`${date}T12:00:00Z`);
+  const near = [t - 86_400_000, t, t + 86_400_000].map((x) => new Date(x).toISOString().slice(0, 10));
+  const seen = new Set<string>();
+  return (await Promise.all(near.map((d) => espnEvents(sport, d)))).flat()
+    .filter((g) => !seen.has(g.id) && seen.add(g.id) && etDate(new Date(g.start)) === date);
+}
+
 // deno-lint-ignore no-explicit-any
 async function espnEvents(sport: Sport, date: string): Promise<any[]> {
   const res = await espnFetch(`https://site.api.espn.com/apis/site/v2/sports/${PATHS[sport]}/scoreboard?dates=${date.replaceAll("-", "")}${QUERY[sport]}`);
@@ -319,7 +330,7 @@ serve(async (req) => {
   if (view === "day") {
     const date = url.searchParams.get("date") ?? etDate(new Date());
     if (!DATE_RE.test(date)) return badRequest("date must be YYYY-MM-DD");
-    const lists = await Promise.all(want.map((s) => espnEvents(s, date)));
+    const lists = await Promise.all(want.map((s) => eventsOn(s, date)));
     const games = lists.flat().sort((a, b) => a.start.localeCompare(b.start));
     await attachSplits(supabase, games);
     await attachLinesAndTakes(supabase, games, false);

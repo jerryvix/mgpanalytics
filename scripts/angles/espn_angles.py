@@ -1217,6 +1217,30 @@ def next_game(ctx: Ctx, tid: str, season: int, start: datetime) -> Played | None
     return None
 
 
+CURRENT_COACH: dict[str, str | None] = {}   # D-150: ESPN's head coach today for each college football team playing
+COACH_CHECKED = False                        # set by main; the self-test doesn't go online
+
+
+def espn_coach(season: int, tid: str) -> str | None:
+    """ESPN's current head coach for a college football team (an interim once the coach has left), None if ESPN can't say."""
+    base = "https://sports.core.api.espn.com/v2/sports/football/leagues/college-football"
+    try:
+        with urllib.request.urlopen(f"{base}/seasons/{season}/teams/{tid}/coaches", timeout=20) as r:
+            items = json.load(r).get("items", [])
+        if not items:
+            return None
+        with urllib.request.urlopen(items[0]["$ref"].replace("http://", "https://"), timeout=20) as r:
+            c = json.load(r)
+        return f"{c.get('firstName', '')} {c.get('lastName', '')}".strip() or None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def same_coach(listed: str, espn: str | None) -> bool:
+    last = lambda n: re.sub(r"[^a-z]", "", [w for w in n.lower().split() if w.strip(".") not in ("jr", "sr", "ii", "iii", "iv")][-1])
+    return bool(espn) and last(listed) == last(espn)
+
+
 def build_angles(league: str, g: dict, rows: list[Row], ctx: Ctx, lookup, school_of, season: int,
                  boxes: Boxes | None = None, outs: dict | None = None, by_team: dict | None = None,
                  by_coach: dict | None = None) -> list[Angle]:
@@ -1538,6 +1562,11 @@ def build_angles(league: str, g: dict, rows: list[Row], ctx: Ctx, lookup, school
             lst = lookup.get((school, season)) if school else None
             # this season's coach: the last one listed (an interim replaces a fired coach)
             coach = lst[-1][0] if lst else ""
+            if coach and COACH_CHECKED and not same_coach(coach, CURRENT_COACH.get(tid)):
+                # D-150: he has left or ESPN can't confirm him (Jake Dickert took the Michigan job before
+                # Wake Forest's Rose Bowl; ESPN lists the interim), so no line names him
+                print(f"  coach check: {coach} not confirmed for team {tid} (ESPN: {CURRENT_COACH.get(tid) or 'none'})", flush=True)
+                coach = ""
             if coach:
                 crow = [r for r in rows if r.coach == coach]
                 if crow:
@@ -2085,6 +2114,13 @@ def main() -> None:
     annotate_next(args.league, rows, ctx, args.season)
     if args.limit:
         games = games[: args.limit]
+    if args.league == "cfb" and not args.replay:
+        global COACH_CHECKED
+        from concurrent.futures import ThreadPoolExecutor
+        tids = sorted({g[x]["team"]["id"] for g in games for x in ("home", "away")})
+        with ThreadPoolExecutor(8) as ex:
+            CURRENT_COACH.update(zip(tids, ex.map(lambda t: espn_coach(args.season, t), tids)))
+        COACH_CHECKED = True
     found = []
     for g in games:
         outs = injuries(g["id"]) if boxes else None
